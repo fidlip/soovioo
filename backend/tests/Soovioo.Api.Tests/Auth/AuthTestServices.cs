@@ -32,4 +32,19 @@ internal static class AuthTestServices
             Options.Create(new Soovioo.Api.Support.SupportOptions()),
             Options.Create(new AppLinkOptions { PathBasedTenant = true, FrontendBaseUrl = "http://localhost:4200" }),
             clock ?? TimeProvider.System);
+
+    public static UserInvitations Invitations(
+        AppDbContext db, Soovioo.Api.Email.IEmailSender? emailSender = null, AppLinkOptions? linkOptions = null, TimeProvider? clock = null) =>
+        new(db, emailSender ?? new FakeEmailSender(), Options.Create(linkOptions ?? new AppLinkOptions()), clock ?? TimeProvider.System,
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<UserInvitations>.Instance);
+
+    public static UsersController Users(AppDbContext db, int schoolId, System.Security.Claims.ClaimsPrincipal user, TimeProvider? clock = null) =>
+        new(db, new FakeCurrentSchoolContext(schoolId), Invitations(db, clock: clock),
+            new Soovioo.Api.Notifications.Notifier(db, clock ?? TimeProvider.System), RefreshTokens(db, clock))
+        {
+            ControllerContext = new Microsoft.AspNetCore.Mvc.ControllerContext
+            {
+                HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext { User = user },
+            },
+        };
 }

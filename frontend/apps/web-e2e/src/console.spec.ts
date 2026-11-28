@@ -44,38 +44,11 @@ for (const username of ['admin', 'ucitel', 'rodic', 'zak']) {
   });
 }
 
-test('superadmin: every page loads with a clean console', async ({
-  page,
-  waitForApiIdle,
-}) => {
-  test.slow();
-  await page.goto('/superadmin/login');
-  await page.locator('#username').fill('superadmin');
-  await page.locator('#password').fill('superadmin123');
-  await page.getByRole('button', { name: 'Přihlásit se' }).click();
-  await expect(page).toHaveURL(/\/superadmin$/);
-
-  for (const path of [
-    'superadmin',
-    'superadmin/superadmins',
-    'superadmin/logs',
-    'superadmin/settings',
-  ]) {
-    await page.goto(`/${path}`);
-    await expect(page.locator('main h1')).toBeVisible();
-    await waitForApiIdle();
-  }
-});
-
 test('logged-out pages load with a clean console', async ({
   page,
   waitForApiIdle,
 }) => {
-  for (const path of [
-    '/skola/login',
-    '/superadmin/login',
-    '/skola/accept-invite?token=x',
-  ]) {
+  for (const path of ['/skola/login', '/skola/accept-invite?token=x']) {
     await page.goto(path);
     await expect(page.getByRole('button').first()).toBeVisible();
     await waitForApiIdle();

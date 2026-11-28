@@ -20,7 +20,7 @@ export class UnreadCountsService {
   readonly linkedAccounts = signal<LinkedAccount[]>([], {
     equal: (a, b) => JSON.stringify(a) === JSON.stringify(b),
   });
-  /** SuperAdmins in the school as the user or for their ticket — the
+  /** The support in the school as the user or for their ticket — the
    * banners (`AppNotices`), as fresh as the badges. */
   readonly support = signal<SupportPresence[]>([], {
     equal: (a, b) => JSON.stringify(a) === JSON.stringify(b),

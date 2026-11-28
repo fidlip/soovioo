@@ -2,7 +2,7 @@ using Soovioo.Api.Evidence;
 
 namespace Soovioo.Api.Support;
 
-/// <summary>When a SuperAdmin may enter the school in support mode — the
+/// <summary>When the backoffice's support may enter the school in support mode — the
 /// school's choice (<see cref="School.SupportAccess"/>). Entering is always
 /// for a support ticket.</summary>
 public enum SupportAccess

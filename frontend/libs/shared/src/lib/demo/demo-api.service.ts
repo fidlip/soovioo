@@ -47,17 +47,6 @@ export interface DemoEmail {
   createdAt: string;
 }
 
-export interface DemoContact {
-  id: number;
-  email: string;
-  consent: boolean;
-  /** "wizard" or "feedback". */
-  source: string;
-  demoSlug: string;
-  demoExists: boolean;
-  createdAt: string;
-}
-
 /** Anonymous demo endpoints (DemoController) — the slug is the key. */
 @Injectable({ providedIn: 'root' })
 export class DemoApiService {
@@ -118,18 +107,5 @@ export class DemoApiService {
 
   feedback(slug: string, request: FeedbackRequest): Observable<void> {
     return this.http.post<void>(`${this.url(slug)}/feedback`, request);
-  }
-
-  /** SuperAdmin: visitors who left an e-mail. */
-  contacts(): Observable<DemoContact[]> {
-    return this.http.get<DemoContact[]>(
-      `${this.baseUrl}/api/superadmin/demo/contacts`,
-    );
-  }
-
-  contactsCsv(): Observable<Blob> {
-    return this.http.get(`${this.baseUrl}/api/superadmin/demo/contacts.csv`, {
-      responseType: 'blob',
-    });
   }
 }

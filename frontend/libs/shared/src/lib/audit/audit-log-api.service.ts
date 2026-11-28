@@ -9,8 +9,7 @@ import {
   AuditLogQuery,
 } from './audit-log.model';
 
-/** Agenda "Logy" — a SuperAdmin reads every school's log, a school admin
- * only their own school's (enforced by the backend). */
+/** Agenda "Logy" — the school's own log. */
 @Injectable({ providedIn: 'root' })
 export class AuditLogApiService {
   private readonly http = inject(HttpClient);
@@ -31,12 +30,9 @@ export class AuditLogApiService {
     });
   }
 
-  getFilterOptions(
-    schoolId?: number | null,
-  ): Observable<AuditLogFilterOptions> {
+  getFilterOptions(): Observable<AuditLogFilterOptions> {
     return this.http.get<AuditLogFilterOptions>(
       `${this.baseUrl}/api/audit-logs/filter-options`,
-      { params: toParams({ schoolId }) },
     );
   }
 }

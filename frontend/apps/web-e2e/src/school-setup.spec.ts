@@ -1,5 +1,6 @@
 import { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
+import { createSchool } from './schools';
 
 /** The dev API runs 880 ports above the web dev server (see devApiPort). */
 function apiUrl(page: Page): string {
@@ -13,22 +14,8 @@ test("a new school's admin goes through Nastavení školy, then founds the schoo
 }) => {
   await page.goto('/skola/login');
   const api = apiUrl(page);
-  const superAdmin = await (
-    await request.post(`${api}/auth/login`, {
-      data: { username: 'superadmin', password: 'superadmin123' },
-    })
-  ).json();
   const slug = `nastaveni-${Date.now()}`;
-  const created = await request.post(`${api}/schools`, {
-    headers: { Authorization: `Bearer ${superAdmin.token}` },
-    data: {
-      name: `Škola ${slug}`,
-      slug,
-      adminUsername: 'spravce',
-      adminPassword: `${slug}-heslo`,
-    },
-  });
-  expect(created.ok()).toBe(true);
+  createSchool({ slug, name: `Škola ${slug}`, password: `${slug}-heslo` });
 
   await page.goto(`/${slug}/login`);
   await page.locator('#username').fill('spravce');
@@ -86,23 +73,9 @@ test('the admin renames the school in Administrace → Škola → Údaje', async
 }) => {
   await page.goto('/skola/login');
   const api = apiUrl(page);
-  const superAdmin = await (
-    await request.post(`${api}/auth/login`, {
-      data: { username: 'superadmin', password: 'superadmin123' },
-    })
-  ).json();
   const slug = `prejmenovani-${Date.now()}`;
   const password = `${slug}-heslo`;
-  const created = await request.post(`${api}/schools`, {
-    headers: { Authorization: `Bearer ${superAdmin.token}` },
-    data: {
-      name: `Škola ${slug}`,
-      slug,
-      adminUsername: 'spravce',
-      adminPassword: password,
-    },
-  });
-  expect(created.ok()).toBe(true);
+  createSchool({ slug, name: `Škola ${slug}`, password });
   const { token } = await (
     await request.post(`${api}/auth/login`, {
       data: { username: 'spravce', password, schoolSlug: slug },

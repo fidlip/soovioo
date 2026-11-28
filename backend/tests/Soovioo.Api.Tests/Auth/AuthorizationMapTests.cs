@@ -13,7 +13,7 @@ namespace Soovioo.Api.Tests.Auth;
 public class AuthorizationMapTests
 {
     /// <summary>"anonymous", "authenticated", "roles:X,Y", "perm:P", joined
-    /// by " + "; "superadmin" when a SuperAdmin may get through, "own account"
+    /// by " + "; "own account"
     /// when support mode may not.</summary>
     private static readonly Dictionary<string, string> Expected = new()
     {
@@ -39,9 +39,9 @@ public class AuthorizationMapTests
         ["ClassBook.GetPupils"] = "authenticated + perm:ClassBookRead",
         ["ClassBook.GetWeek"] = "authenticated + perm:ClassBookRead",
         ["ClassBook.SaveLesson"] = "authenticated + perm:ClassBookWrite",
-        ["AuditLog.GetActions"] = "authenticated + perm:AuditLog + superadmin",
-        ["AuditLog.GetEntries"] = "authenticated + perm:AuditLog + superadmin",
-        ["AuditLog.GetFilterOptions"] = "authenticated + perm:AuditLog + superadmin",
+        ["AuditLog.GetActions"] = "authenticated + perm:AuditLog",
+        ["AuditLog.GetEntries"] = "authenticated + perm:AuditLog",
+        ["AuditLog.GetFilterOptions"] = "authenticated + perm:AuditLog",
         ["Auth.AcceptInvite"] = "anonymous",
         ["Auth.Login"] = "anonymous",
         ["Auth.Logout"] = "anonymous",
@@ -79,8 +79,6 @@ public class AuthorizationMapTests
         ["Demo.GetUsers"] = "anonymous",
         ["Demo.Login"] = "anonymous",
         ["Demo.Reset"] = "anonymous",
-        ["DemoAdmin.GetContacts"] = "roles:SuperAdmin",
-        ["DemoAdmin.GetContactsCsv"] = "roles:SuperAdmin",
         ["DemoEmails.GetEmails"] = "authenticated",
         ["Events.CreateEvent"] = "authenticated + perm:EventsWrite",
         ["Events.DeleteEvent"] = "authenticated + perm:EventsWrite",
@@ -120,14 +118,14 @@ public class AuthorizationMapTests
         ["MyChildren.SetNickname"] = "roles:Parent",
         ["MyChildren.ApproveNickname"] = "roles:Parent",
         ["MyChildren.RejectNickname"] = "roles:Parent",
-        ["MyProfile.ChangePassword"] = "authenticated + superadmin + own account",
-        ["MyProfile.GetProfile"] = "authenticated + superadmin + own account",
-        ["MyProfile.GetVisibility"] = "authenticated + superadmin + own account",
-        ["MyProfile.SetVisibility"] = "authenticated + superadmin + own account",
-        ["MyProfile.SetNickname"] = "authenticated + superadmin + own account",
-        ["MyProfile.SetShowNicknames"] = "authenticated + superadmin + own account",
-        ["MyProfile.SwitchRole"] = "authenticated + superadmin + own account",
-        ["MyProfile.UpdateProfile"] = "authenticated + superadmin + own account",
+        ["MyProfile.ChangePassword"] = "authenticated + own account",
+        ["MyProfile.GetProfile"] = "authenticated + own account",
+        ["MyProfile.GetVisibility"] = "authenticated + own account",
+        ["MyProfile.SetVisibility"] = "authenticated + own account",
+        ["MyProfile.SetNickname"] = "authenticated + own account",
+        ["MyProfile.SetShowNicknames"] = "authenticated + own account",
+        ["MyProfile.SwitchRole"] = "authenticated + own account",
+        ["MyProfile.UpdateProfile"] = "authenticated + own account",
         ["MySchool.Get"] = "authenticated + perm:Administration",
         ["MySchool.CompleteSetup"] = "authenticated + perm:Administration",
         ["MySchool.GetNotifications"] = "authenticated + perm:Administration",
@@ -145,11 +143,11 @@ public class AuthorizationMapTests
         ["MySchool.SetReportCards"] = "authenticated + perm:Administration",
         ["MySchool.SetType"] = "authenticated + perm:Administration",
         ["MySchool.SetVisibility"] = "authenticated + perm:Administration",
-        ["Notifications.GetNotifications"] = "authenticated + superadmin",
+        ["Notifications.GetNotifications"] = "authenticated",
         ["Notifications.GetSettings"] = "authenticated + own account",
-        ["Notifications.GetUnreadCounts"] = "authenticated + superadmin",
-        ["Notifications.MarkAllRead"] = "authenticated + superadmin",
-        ["Notifications.MarkRead"] = "authenticated + superadmin",
+        ["Notifications.GetUnreadCounts"] = "authenticated",
+        ["Notifications.MarkAllRead"] = "authenticated",
+        ["Notifications.MarkRead"] = "authenticated",
         ["Notifications.RegisterDevice"] = "authenticated + own account",
         ["Notifications.RemoveDevice"] = "authenticated",
         ["Notifications.SetEmailSettings"] = "authenticated + own account",
@@ -228,11 +226,6 @@ public class AuthorizationMapTests
         ["SchoolYears.GetSpringHolidays"] = "authenticated + perm:SchoolYear",
         ["SchoolYears.GetSuggestion"] = "authenticated + perm:SchoolYear",
         ["SchoolYears.Update"] = "authenticated + perm:SchoolYear",
-        ["Schools.AddSchool"] = "roles:SuperAdmin",
-        ["Schools.DeleteSchool"] = "roles:SuperAdmin",
-        ["Schools.GetSchools"] = "roles:SuperAdmin",
-        ["Schools.SetMatrikaIds"] = "roles:SuperAdmin",
-        ["Schools.UpdateSchool"] = "roles:SuperAdmin",
         ["Students.AddStudent"] = "authenticated + perm:Students",
         ["Students.ApproveNickname"] = "authenticated",
         ["Students.RejectNickname"] = "authenticated",
@@ -254,15 +247,11 @@ public class AuthorizationMapTests
         ["Substitutions.GetWeek"] = "authenticated",
         ["Substitutions.Publish"] = "authenticated + perm:Timetable",
         ["Substitutions.SaveChange"] = "authenticated + perm:Timetable",
-        ["Support.AddSuperAdmin"] = "roles:SuperAdmin",
-        ["Support.DeleteSuperAdmin"] = "roles:SuperAdmin",
         ["Support.EndCurrentSession"] = "authenticated",
         ["Support.GetCurrentSession"] = "authenticated",
         ["Support.GetSessionUsers"] = "authenticated",
-        ["Support.GetSuperAdmins"] = "roles:SuperAdmin",
         ["Support.Enter"] = "anonymous",
         ["Support.SwitchAs"] = "authenticated",
-        ["Support.UpdateSuperAdmin"] = "roles:SuperAdmin",
         ["SupportPolicy.GetSchoolSupport"] = "authenticated + perm:Administration",
         ["SupportPolicy.GetSupportAsUsers"] = "authenticated + perm:Administration",
         ["SupportPolicy.SetAccess"] = "authenticated + perm:Administration",
@@ -376,10 +365,6 @@ public class AuthorizationMapTests
         var roles = authorize.Where(a => a.Roles is not null).Select(a => a.Roles!).LastOrDefault();
         parts.Add(roles is null ? "authenticated" : $"roles:{roles}");
         parts.AddRange(all.OfType<RequirePermissionAttribute>().Select(p => $"perm:{p.Permission}").Distinct());
-        if (all.OfType<AllowSuperAdminAttribute>().Any())
-        {
-            parts.Add("superadmin");
-        }
         if (all.OfType<Soovioo.Api.Support.OwnAccountAttribute>().Any())
         {
             parts.Add("own account");

@@ -26,8 +26,7 @@ export function isPathBasedTenant(
 
 /** First label of the subdomain in front of `mainDomain`, e.g. "demo" from
  * "demo.soovioo.cloud" when `mainDomain` is "soovioo.cloud". The bare main domain itself
- * (no subdomain) has no tenant — that's the landing/SuperAdmin entry point,
- * not a school. Matched directly against the configured domain (not guessed
+ * (no subdomain) has no tenant — it's not a school. Matched directly against the configured domain (not guessed
  * from segment count), so it works regardless of how many labels the real
  * domain turns out to have (`soovioo.cloud` vs e.g. `soovioo.co.uk`). A hostname that
  * doesn't end in `mainDomain` at all (misconfiguration, or mid-migration to
@@ -43,33 +42,16 @@ export function subdomainSlug(
   return hostname.slice(0, -suffix.length).split('.')[0] || null;
 }
 
-/** Whether a guarded route is a school's page rather than the SuperAdmin
- * area: in path mode one under a school slug; in subdomain mode anything
- * outside `superadmin…`, on a school's subdomain and on the bare main domain
- * alike (where `/` leads to the school tree's Home). */
-export function isSchoolPage(
-  routePath: string,
-  schoolSlugParam: string | null,
-  hostname: string = window.location.hostname,
-  mainDomain: string = MAIN_DOMAIN,
-): boolean {
-  return isPathBasedTenant(hostname, mainDomain)
-    ? !!schoolSlugParam
-    : !routePath.startsWith('superadmin');
-}
-
 /** The school the current page belongs to, read straight from the URL (no
  * router needed — also used at startup, before routing): the first path
- * segment in path mode (except the SuperAdmin area), the subdomain
- * otherwise. */
+ * segment in path mode, the subdomain otherwise. */
 export function currentSchoolSlugFromUrl(
   location: Pick<Location, 'hostname' | 'pathname'> = window.location,
 ): string | null {
   if (!isPathBasedTenant(location.hostname)) {
     return subdomainSlug(location.hostname);
   }
-  const first = location.pathname.split('/').filter(Boolean)[0] ?? null;
-  return first === 'superadmin' ? null : first;
+  return location.pathname.split('/').filter(Boolean)[0] ?? null;
 }
 
 /** The "Vyzkoušet" entry page: `demo.<mainDomain>` (path mode `/demo`).
@@ -96,16 +78,6 @@ export function demoEntryUrl(query = ''): string {
     '/?',
     '?',
   );
-}
-
-/** Absolute URL of a page in the SuperAdmin area (`/superadmin…` on the
- * main domain in production). */
-export function superAdminUrl(path = 'superadmin'): string {
-  if (isPathBasedTenant()) {
-    return `/${path}`;
-  }
-  const { protocol, port } = window.location;
-  return `${protocol}//${MAIN_DOMAIN}${port ? `:${port}` : ''}/${path}`;
 }
 
 /** Absolute URL of a page of school `slug` — its own subdomain in production. */

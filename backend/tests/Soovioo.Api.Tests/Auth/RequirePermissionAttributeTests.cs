@@ -129,13 +129,11 @@ public class RequirePermissionAttributeTests
     }
 
     [Fact]
-    public async Task SuperAdminAndAnonymousAreLeftToTheOtherGates()
+    public async Task AnonymousIsLeftToTheOtherGates()
     {
         using var db = NewDb();
-        var superAdmin = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Role, "SuperAdmin")], "Test"));
         var anonymous = new ClaimsPrincipal(new ClaimsIdentity());
 
-        Assert.Null(await GateAsync(db, superAdmin, Permission.AuditLog));
         Assert.Null(await GateAsync(db, anonymous, Permission.AuditLog));
     }
 
@@ -190,14 +188,13 @@ public class RequirePermissionAttributeTests
     }
 
     [Fact]
-    public void ASuperAdminsTokenHasNoSchoolRole()
+    public void AnAccountWithoutARoleGetsNoRoleClaims()
     {
-        var user = new User { Id = 1, Username = "superadmin", PasswordHash = "", IsSuperAdmin = true };
+        var user = new User { Id = 1, Username = "podpora", PasswordHash = "" };
 
         var token = new JwtSecurityTokenHandler().ReadJwtToken(AuthTestServices.TokenFactory.CreateToken(user));
 
-        Assert.Equal("SuperAdmin", token.Claims.First(c => c.Type is "role" or ClaimTypes.Role).Value);
-        Assert.DoesNotContain(token.Claims, c => c.Type == "roleId" || c.Type == "perms");
+        Assert.DoesNotContain(token.Claims, c => c.Type is "role" or ClaimTypes.Role or "roleId" or "perms");
     }
 
     [Fact]

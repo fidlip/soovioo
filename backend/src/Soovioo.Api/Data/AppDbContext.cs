@@ -111,7 +111,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentSchool
     /// switch this on to reach them; the tenant filter still applies.</summary>
     public bool IncludeFormerStudents { get; set; }
 
-    // Not tenant-scoped: a SuperAdmin-only list (see the class).
+    // Not tenant-scoped: a row may outlive its demo school (see the class).
     public DbSet<Demo.DemoContact> DemoContacts => Set<Demo.DemoContact>();
 
     // Global matrika reference data (RAST/RAOR/RAUJ) — not tenant-scoped,
@@ -212,7 +212,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentSchool
         modelBuilder.Entity<MessageBroadcast>()
             .HasOne(b => b.SenderUser).WithMany().OnDelete(DeleteBehavior.SetNull);
         modelBuilder.Entity<Support.SupportSession>()
-            .HasOne(s => s.SuperAdminUser).WithMany().OnDelete(DeleteBehavior.SetNull);
+            .HasOne(s => s.CarrierUser).WithMany().OnDelete(DeleteBehavior.SetNull);
         modelBuilder.Entity<Audit.AuditLogEntry>().HasIndex(e => new { e.SchoolId, e.At });
         modelBuilder.Entity<Audit.AuditLogEntry>().HasIndex(e => new { e.UserId, e.At });
         modelBuilder.Entity<Audit.AuditLogEntry>().HasIndex(e => e.At);
@@ -224,7 +224,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentSchool
         {
             e.HasIndex(y => new { y.SchoolId, y.From }).IsUnique();
             e.HasOne(y => y.School).WithMany().HasForeignKey(y => y.SchoolId).OnDelete(DeleteBehavior.Cascade);
-            e.HasQueryFilter(y => currentSchool.IsSuperAdmin || y.SchoolId == currentSchool.SchoolId);
+            e.HasQueryFilter(y => y.SchoolId == currentSchool.SchoolId);
         });
         modelBuilder.Entity<GradingPeriod>(e =>
         {
@@ -232,7 +232,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentSchool
             e.Property(p => p.Report).HasConversion<string>();
             e.HasOne(p => p.SchoolYear).WithMany(y => y.Periods)
                 .HasForeignKey(p => p.SchoolYearId).OnDelete(DeleteBehavior.Cascade);
-            e.HasQueryFilter(p => currentSchool.IsSuperAdmin || p.SchoolId == currentSchool.SchoolId);
+            e.HasQueryFilter(p => p.SchoolId == currentSchool.SchoolId);
         });
         modelBuilder.Entity<SchoolDayOff>(e =>
         {
@@ -241,7 +241,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentSchool
             e.Property(d => d.Kind).HasConversion<string>();
             e.HasOne(d => d.SchoolYear).WithMany(y => y.DaysOff)
                 .HasForeignKey(d => d.SchoolYearId).OnDelete(DeleteBehavior.Cascade);
-            e.HasQueryFilter(d => currentSchool.IsSuperAdmin || d.SchoolId == currentSchool.SchoolId);
+            e.HasQueryFilter(d => d.SchoolId == currentSchool.SchoolId);
         });
         modelBuilder.Entity<BehaviorClassification>(e =>
         {
@@ -339,7 +339,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentSchool
             e.HasOne<Evidence.School>().WithMany().HasForeignKey(x => x.SchoolId).OnDelete(DeleteBehavior.Cascade);
             e.HasIndex(x => new { x.SchoolId, x.TicketId, x.CreatedAt });
             e.HasIndex(x => new { x.SchoolId, x.Fingerprint }).IsUnique();
-            e.HasQueryFilter(x => currentSchool.IsSuperAdmin || x.SchoolId == currentSchool.SchoolId);
+            e.HasQueryFilter(x => x.SchoolId == currentSchool.SchoolId);
         });
         modelBuilder.Entity<Support.SupportEntryChallenge>(e =>
         {
@@ -353,7 +353,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentSchool
             e.Property(x => x.AuthorName).HasMaxLength(200);
             e.Property(x => x.Text).HasMaxLength(Support.SupportTicketsController.MaxTextLength);
             e.HasIndex(x => new { x.TicketId, x.At });
-            e.HasQueryFilter(x => currentSchool.IsSuperAdmin || x.SchoolId == currentSchool.SchoolId);
+            e.HasQueryFilter(x => x.SchoolId == currentSchool.SchoolId);
         });
         modelBuilder.Entity<Support.SupportChange>(e =>
         {
@@ -361,10 +361,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentSchool
             e.Property(x => x.EntityType).HasMaxLength(300);
             e.HasIndex(x => new { x.TicketId, x.SessionId });
             e.HasOne<Support.SupportSession>().WithMany().HasForeignKey(x => x.SessionId).OnDelete(DeleteBehavior.Cascade);
-            e.HasQueryFilter(x => currentSchool.IsSuperAdmin || x.SchoolId == currentSchool.SchoolId);
+            e.HasQueryFilter(x => x.SchoolId == currentSchool.SchoolId);
         });
 
-        // Username unique per school; SuperAdmin usernames (SchoolId null) unique globally.
+        // Username unique per school; without a school (the support carrier) unique globally.
         modelBuilder.Entity<User>().HasIndex(u => new { u.SchoolId, u.Username }).IsUnique();
         modelBuilder.Entity<User>()
             .HasIndex(u => u.Username)
@@ -385,25 +385,24 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentSchool
 
         // Every tenant-scoped entity is filtered to the caller's school by
         // default — a missing `Where` in a controller can't leak another
-        // school's data. SuperAdmin requests bypass this for cross-school
-        // management. Login (unauthenticated) uses IgnoreQueryFilters()
+        // school's data. Login (unauthenticated) uses IgnoreQueryFilters()
         // explicitly to look a user up by (school, username).
         modelBuilder.Entity<User>().HasQueryFilter(u =>
-            currentSchool.IsSuperAdmin || u.SchoolId == currentSchool.SchoolId);
+            u.SchoolId == currentSchool.SchoolId);
         modelBuilder.Entity<SchoolClass>().HasQueryFilter(c =>
-            currentSchool.IsSuperAdmin || c.SchoolId == currentSchool.SchoolId);
+            c.SchoolId == currentSchool.SchoolId);
         modelBuilder.Entity<Subject>().HasQueryFilter(s =>
-            currentSchool.IsSuperAdmin || s.SchoolId == currentSchool.SchoolId);
+            s.SchoolId == currentSchool.SchoolId);
         modelBuilder.Entity<Classroom>().Property(c => c.Type).HasConversion<string>();
         modelBuilder.Entity<Classroom>().HasQueryFilter(c =>
-            currentSchool.IsSuperAdmin || c.SchoolId == currentSchool.SchoolId);
+            c.SchoolId == currentSchool.SchoolId);
         modelBuilder.Entity<StudentProfile>().HasQueryFilter(s =>
-            (currentSchool.IsSuperAdmin || s.SchoolId == currentSchool.SchoolId)
+            (s.SchoolId == currentSchool.SchoolId)
             && (IncludeFormerStudents || s.LeftAt == null || s.LeftAt >= Today));
         modelBuilder.Entity<Grade>().HasQueryFilter(g =>
-            currentSchool.IsSuperAdmin || g.SchoolId == currentSchool.SchoolId);
+            g.SchoolId == currentSchool.SchoolId);
         modelBuilder.Entity<Absence>().HasQueryFilter(a =>
-            currentSchool.IsSuperAdmin || a.SchoolId == currentSchool.SchoolId);
+            a.SchoolId == currentSchool.SchoolId);
         modelBuilder.Entity<Absence>(e =>
         {
             e.HasOne(x => x.CreatedBy).WithMany().HasForeignKey(x => x.CreatedById).OnDelete(DeleteBehavior.SetNull);
@@ -416,15 +415,15 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentSchool
             e.Property(x => x.Channel).HasConversion<string>().HasMaxLength(20);
             e.HasOne(x => x.Student).WithMany().HasForeignKey(x => x.StudentId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(x => x.CreatedBy).WithMany().HasForeignKey(x => x.CreatedById).OnDelete(DeleteBehavior.SetNull);
-            e.HasQueryFilter(x => currentSchool.IsSuperAdmin || x.SchoolId == currentSchool.SchoolId);
+            e.HasQueryFilter(x => x.SchoolId == currentSchool.SchoolId);
         });
         modelBuilder.Entity<ExcuseAttachment>(e =>
         {
             e.HasOne(x => x.Excuse).WithMany(x => x.Attachments).HasForeignKey(x => x.ExcuseId).OnDelete(DeleteBehavior.Cascade);
-            e.HasQueryFilter(x => currentSchool.IsSuperAdmin || x.SchoolId == currentSchool.SchoolId);
+            e.HasQueryFilter(x => x.SchoolId == currentSchool.SchoolId);
         });
         modelBuilder.Entity<TimetableEntry>().HasQueryFilter(t =>
-            currentSchool.IsSuperAdmin || t.SchoolId == currentSchool.SchoolId);
+            t.SchoolId == currentSchool.SchoolId);
         modelBuilder.Entity<TimetableEntry>()
             .HasOne(t => t.TimetableVersion).WithMany(v => v.Entries)
             .HasForeignKey(t => t.TimetableVersionId).OnDelete(DeleteBehavior.Cascade);
@@ -436,7 +435,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentSchool
             e.HasOne(x => x.CopiedFromVersion).WithMany().HasForeignKey(x => x.CopiedFromVersionId)
                 .OnDelete(DeleteBehavior.SetNull);
             e.HasIndex(x => new { x.SchoolId, x.Status, x.ValidFrom });
-            e.HasQueryFilter(x => currentSchool.IsSuperAdmin || x.SchoolId == currentSchool.SchoolId);
+            e.HasQueryFilter(x => x.SchoolId == currentSchool.SchoolId);
         });
         modelBuilder.Entity<CurriculumItem>(e =>
         {
@@ -444,7 +443,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentSchool
             e.HasIndex(x => new { x.TimetableVersionId, x.Grade, x.SubjectId }).IsUnique();
             e.HasOne(x => x.TimetableVersion).WithMany(v => v.Curriculum)
                 .HasForeignKey(x => x.TimetableVersionId).OnDelete(DeleteBehavior.Cascade);
-            e.HasQueryFilter(x => currentSchool.IsSuperAdmin || x.SchoolId == currentSchool.SchoolId);
+            e.HasQueryFilter(x => x.SchoolId == currentSchool.SchoolId);
         });
         modelBuilder.Entity<ClassCurriculumItem>(e =>
         {
@@ -452,13 +451,13 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentSchool
             e.HasIndex(x => new { x.TimetableVersionId, x.SchoolClassId, x.SubjectId }).IsUnique();
             e.HasOne(x => x.TimetableVersion).WithMany(v => v.ClassCurriculum)
                 .HasForeignKey(x => x.TimetableVersionId).OnDelete(DeleteBehavior.Cascade);
-            e.HasQueryFilter(x => currentSchool.IsSuperAdmin || x.SchoolId == currentSchool.SchoolId);
+            e.HasQueryFilter(x => x.SchoolId == currentSchool.SchoolId);
         });
         modelBuilder.Entity<SubjectRvpArea>(e =>
         {
             e.HasIndex(x => new { x.SubjectId, x.ProgramCode }).IsUnique();
             e.HasOne(x => x.Subject).WithMany().HasForeignKey(x => x.SubjectId).OnDelete(DeleteBehavior.Cascade);
-            e.HasQueryFilter(x => currentSchool.IsSuperAdmin || x.SchoolId == currentSchool.SchoolId);
+            e.HasQueryFilter(x => x.SchoolId == currentSchool.SchoolId);
         });
         modelBuilder.Entity<TeachingAssignment>(e =>
         {
@@ -466,7 +465,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentSchool
             e.HasOne(x => x.TimetableVersion).WithMany(v => v.Assignments)
                 .HasForeignKey(x => x.TimetableVersionId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(x => x.Teacher).WithMany().HasForeignKey(x => x.TeacherId).OnDelete(DeleteBehavior.Cascade);
-            e.HasQueryFilter(x => currentSchool.IsSuperAdmin || x.SchoolId == currentSchool.SchoolId);
+            e.HasQueryFilter(x => x.SchoolId == currentSchool.SchoolId);
         });
         modelBuilder.Entity<StudentGroup>(e =>
         {
@@ -479,7 +478,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentSchool
             e.HasOne(x => x.Subject).WithMany().HasForeignKey(x => x.SubjectId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne(x => x.Teacher).WithMany().HasForeignKey(x => x.TeacherId).OnDelete(DeleteBehavior.SetNull);
             e.HasOne(x => x.Classroom).WithMany().HasForeignKey(x => x.ClassroomId).OnDelete(DeleteBehavior.SetNull);
-            e.HasQueryFilter(x => currentSchool.IsSuperAdmin || x.SchoolId == currentSchool.SchoolId);
+            e.HasQueryFilter(x => x.SchoolId == currentSchool.SchoolId);
         });
         modelBuilder.Entity<GroupDivision>(e =>
         {
@@ -488,7 +487,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentSchool
             e.HasOne(x => x.TimetableVersion).WithMany(v => v.Divisions)
                 .HasForeignKey(x => x.TimetableVersionId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(x => x.CoversSubject).WithMany().HasForeignKey(x => x.CoversSubjectId).OnDelete(DeleteBehavior.SetNull);
-            e.HasQueryFilter(x => currentSchool.IsSuperAdmin || x.SchoolId == currentSchool.SchoolId);
+            e.HasQueryFilter(x => x.SchoolId == currentSchool.SchoolId);
         });
         modelBuilder.Entity<StudentGroupClass>(e =>
         {
@@ -497,7 +496,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentSchool
                 .HasForeignKey(x => x.StudentGroupId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(x => x.SchoolClass).WithMany()
                 .HasForeignKey(x => x.SchoolClassId).OnDelete(DeleteBehavior.Cascade);
-            e.HasQueryFilter(x => currentSchool.IsSuperAdmin || x.SchoolId == currentSchool.SchoolId);
+            e.HasQueryFilter(x => x.SchoolId == currentSchool.SchoolId);
         });
         modelBuilder.Entity<TimetableGroupChange>(e =>
         {
@@ -506,7 +505,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentSchool
                 .HasForeignKey(x => x.StudentGroupId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(x => x.Student).WithMany()
                 .HasForeignKey(x => x.StudentId).OnDelete(DeleteBehavior.Cascade);
-            e.HasQueryFilter(x => currentSchool.IsSuperAdmin || x.SchoolId == currentSchool.SchoolId);
+            e.HasQueryFilter(x => x.SchoolId == currentSchool.SchoolId);
         });
         modelBuilder.Entity<StudentGroupMember>(e =>
         {
@@ -515,7 +514,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentSchool
                 .HasForeignKey(x => x.StudentGroupId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(x => x.Student).WithMany()
                 .HasForeignKey(x => x.StudentId).OnDelete(DeleteBehavior.Cascade);
-            e.HasQueryFilter(x => currentSchool.IsSuperAdmin || x.SchoolId == currentSchool.SchoolId);
+            e.HasQueryFilter(x => x.SchoolId == currentSchool.SchoolId);
         });
         modelBuilder.Entity<TimetableEntry>()
             .HasOne(t => t.StudentGroup).WithMany()
@@ -524,7 +523,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentSchool
         {
             e.HasOne(x => x.Teacher).WithMany().HasForeignKey(x => x.TeacherId).OnDelete(DeleteBehavior.Cascade);
             e.HasIndex(x => new { x.SchoolId, x.DateFrom });
-            e.HasQueryFilter(x => currentSchool.IsSuperAdmin || x.SchoolId == currentSchool.SchoolId);
+            e.HasQueryFilter(x => x.SchoolId == currentSchool.SchoolId);
         });
         modelBuilder.Entity<LessonChange>(e =>
         {
@@ -534,7 +533,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentSchool
             e.HasOne(x => x.Subject).WithMany().HasForeignKey(x => x.SubjectId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(x => x.Classroom).WithMany().HasForeignKey(x => x.ClassroomId).OnDelete(DeleteBehavior.SetNull);
             e.HasIndex(x => new { x.SchoolId, x.Date });
-            e.HasQueryFilter(x => currentSchool.IsSuperAdmin || x.SchoolId == currentSchool.SchoolId);
+            e.HasQueryFilter(x => x.SchoolId == currentSchool.SchoolId);
         });
         modelBuilder.Entity<LessonRecord>(e =>
         {
@@ -547,7 +546,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentSchool
             e.HasIndex(x => new { x.SchoolId, x.Date, x.PeriodNumber, x.SchoolClassId, x.StudentGroupId })
                 .IsUnique()
                 .AreNullsDistinct(false);
-            e.HasQueryFilter(x => currentSchool.IsSuperAdmin || x.SchoolId == currentSchool.SchoolId);
+            e.HasQueryFilter(x => x.SchoolId == currentSchool.SchoolId);
         });
         modelBuilder.Entity<LessonAttendance>(e =>
         {
@@ -555,7 +554,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentSchool
             e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
             e.HasOne(x => x.LessonRecord).WithMany(r => r.Attendance).HasForeignKey(x => x.LessonRecordId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(x => x.Student).WithMany().HasForeignKey(x => x.StudentId).OnDelete(DeleteBehavior.Cascade);
-            e.HasQueryFilter(x => currentSchool.IsSuperAdmin || x.SchoolId == currentSchool.SchoolId);
+            e.HasQueryFilter(x => x.SchoolId == currentSchool.SchoolId);
         });
         modelBuilder.Entity<SubstitutionDay>(e =>
         {
@@ -567,7 +566,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentSchool
                     (a, b) => a!.SequenceEqual(b!),
                     a => a.Aggregate(0, (h, c) => HashCode.Combine(h, c)),
                     a => a.ToList()));
-            e.HasQueryFilter(x => currentSchool.IsSuperAdmin || x.SchoolId == currentSchool.SchoolId);
+            e.HasQueryFilter(x => x.SchoolId == currentSchool.SchoolId);
         });
         modelBuilder.Entity<TimetableGeneration>(e =>
         {
@@ -580,7 +579,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentSchool
             e.Property(x => x.Progress).HasColumnType("jsonb").HasConversion(
                 p => System.Text.Json.JsonSerializer.Serialize(p, (System.Text.Json.JsonSerializerOptions?)null),
                 s => System.Text.Json.JsonSerializer.Deserialize<TimetableGenerator.Progress>(s, (System.Text.Json.JsonSerializerOptions?)null));
-            e.HasQueryFilter(x => currentSchool.IsSuperAdmin || x.SchoolId == currentSchool.SchoolId);
+            e.HasQueryFilter(x => x.SchoolId == currentSchool.SchoolId);
         });
         modelBuilder.Entity<Subject>().OwnsMany(s => s.Classrooms, c =>
         {
@@ -591,69 +590,69 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentSchool
         modelBuilder.Entity<SchoolClass>().HasOne(c => c.Homeroom).WithMany()
             .HasForeignKey(c => c.HomeroomId).OnDelete(DeleteBehavior.Restrict);
         modelBuilder.Entity<SchoolPeriod>().HasQueryFilter(p =>
-            currentSchool.IsSuperAdmin || p.SchoolId == currentSchool.SchoolId);
+            p.SchoolId == currentSchool.SchoolId);
         modelBuilder.Entity<SchoolPeriod>().HasIndex(p => new { p.SchoolId, p.PeriodNumber }).IsUnique();
         modelBuilder.Entity<GradeMainBlock>(e =>
         {
             e.HasIndex(x => new { x.TimetableVersionId, x.Grade }).IsUnique();
             e.HasOne(x => x.TimetableVersion).WithMany(v => v.GradeMainBlocks)
                 .HasForeignKey(x => x.TimetableVersionId).OnDelete(DeleteBehavior.Cascade);
-            e.HasQueryFilter(x => currentSchool.IsSuperAdmin || x.SchoolId == currentSchool.SchoolId);
+            e.HasQueryFilter(x => x.SchoolId == currentSchool.SchoolId);
         });
         modelBuilder.Entity<ClassMainBlock>(e =>
         {
             e.HasIndex(x => new { x.TimetableVersionId, x.SchoolClassId }).IsUnique();
             e.HasOne(x => x.TimetableVersion).WithMany(v => v.ClassMainBlocks)
                 .HasForeignKey(x => x.TimetableVersionId).OnDelete(DeleteBehavior.Cascade);
-            e.HasQueryFilter(x => currentSchool.IsSuperAdmin || x.SchoolId == currentSchool.SchoolId);
+            e.HasQueryFilter(x => x.SchoolId == currentSchool.SchoolId);
         });
         modelBuilder.Entity<Conversation>().HasQueryFilter(c =>
-            currentSchool.IsSuperAdmin || c.SchoolId == currentSchool.SchoolId);
+            c.SchoolId == currentSchool.SchoolId);
         modelBuilder.Entity<MessageBroadcast>().HasQueryFilter(b =>
-            currentSchool.IsSuperAdmin || b.SchoolId == currentSchool.SchoolId);
+            b.SchoolId == currentSchool.SchoolId);
         modelBuilder.Entity<ConversationParticipant>().HasQueryFilter(p =>
-            currentSchool.IsSuperAdmin || p.SchoolId == currentSchool.SchoolId);
+            p.SchoolId == currentSchool.SchoolId);
         modelBuilder.Entity<Message>().HasQueryFilter(m =>
-            currentSchool.IsSuperAdmin || m.SchoolId == currentSchool.SchoolId);
+            m.SchoolId == currentSchool.SchoolId);
         modelBuilder.Entity<MessageAttachment>().HasQueryFilter(a =>
-            currentSchool.IsSuperAdmin || a.SchoolId == currentSchool.SchoolId);
+            a.SchoolId == currentSchool.SchoolId);
         modelBuilder.Entity<Homework.Homework>(e =>
         {
-            e.HasQueryFilter(h => currentSchool.IsSuperAdmin || h.SchoolId == currentSchool.SchoolId);
+            e.HasQueryFilter(h => h.SchoolId == currentSchool.SchoolId);
             e.HasOne(h => h.SchoolClass).WithMany().HasForeignKey(h => h.SchoolClassId).OnDelete(DeleteBehavior.Cascade);
             // A group with homework isn't deleted, see StudentGroupsController.
             e.HasOne(h => h.StudentGroup).WithMany().HasForeignKey(h => h.StudentGroupId).OnDelete(DeleteBehavior.Restrict);
         });
         modelBuilder.Entity<HomeworkStudent>().HasQueryFilter(hs =>
-            currentSchool.IsSuperAdmin || hs.SchoolId == currentSchool.SchoolId);
+            hs.SchoolId == currentSchool.SchoolId);
         modelBuilder.Entity<HomeworkCompletion>().HasQueryFilter(hc =>
-            currentSchool.IsSuperAdmin || hc.SchoolId == currentSchool.SchoolId);
+            hc.SchoolId == currentSchool.SchoolId);
         modelBuilder.Entity<HomeworkAttachment>().HasQueryFilter(ha =>
-            currentSchool.IsSuperAdmin || ha.SchoolId == currentSchool.SchoolId);
+            ha.SchoolId == currentSchool.SchoolId);
         modelBuilder.Entity<BehaviorRecord>().HasQueryFilter(r =>
-            currentSchool.IsSuperAdmin || r.SchoolId == currentSchool.SchoolId);
+            r.SchoolId == currentSchool.SchoolId);
         modelBuilder.Entity<BehaviorClassification>().HasQueryFilter(c =>
-            currentSchool.IsSuperAdmin || c.SchoolId == currentSchool.SchoolId);
+            c.SchoolId == currentSchool.SchoolId);
         modelBuilder.Entity<ReportCardGrade>().HasQueryFilter(g =>
-            currentSchool.IsSuperAdmin || g.SchoolId == currentSchool.SchoolId);
+            g.SchoolId == currentSchool.SchoolId);
         modelBuilder.Entity<ReportCardNote>().HasQueryFilter(n =>
-            currentSchool.IsSuperAdmin || n.SchoolId == currentSchool.SchoolId);
+            n.SchoolId == currentSchool.SchoolId);
         modelBuilder.Entity<AssessmentModeRule>().HasQueryFilter(r =>
-            currentSchool.IsSuperAdmin || r.SchoolId == currentSchool.SchoolId);
+            r.SchoolId == currentSchool.SchoolId);
         modelBuilder.Entity<Event>().HasQueryFilter(e =>
-            currentSchool.IsSuperAdmin || e.SchoolId == currentSchool.SchoolId);
+            e.SchoolId == currentSchool.SchoolId);
         modelBuilder.Entity<EventSchoolClass>().HasQueryFilter(x =>
-            currentSchool.IsSuperAdmin || x.SchoolId == currentSchool.SchoolId);
+            x.SchoolId == currentSchool.SchoolId);
         modelBuilder.Entity<EventTeacher>().HasQueryFilter(x =>
-            currentSchool.IsSuperAdmin || x.SchoolId == currentSchool.SchoolId);
+            x.SchoolId == currentSchool.SchoolId);
         modelBuilder.Entity<EventParent>().HasQueryFilter(x =>
-            currentSchool.IsSuperAdmin || x.SchoolId == currentSchool.SchoolId);
+            x.SchoolId == currentSchool.SchoolId);
         modelBuilder.Entity<EventStudent>().HasQueryFilter(x =>
-            currentSchool.IsSuperAdmin || x.SchoolId == currentSchool.SchoolId);
+            x.SchoolId == currentSchool.SchoolId);
         modelBuilder.Entity<Person>().HasQueryFilter(p =>
-            currentSchool.IsSuperAdmin || p.SchoolId == currentSchool.SchoolId);
+            p.SchoolId == currentSchool.SchoolId);
         modelBuilder.Entity<TeacherProfile>().HasQueryFilter(t =>
-            currentSchool.IsSuperAdmin || t.SchoolId == currentSchool.SchoolId);
+            t.SchoolId == currentSchool.SchoolId);
         modelBuilder.Entity<TeacherProfile>().Property(t => t.ContractedHours).HasPrecision(4, 1);
         modelBuilder.Entity<TeacherProfile>(e =>
         {
@@ -671,27 +670,27 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentSchool
             e.HasIndex(x => new { x.TeacherProfileId, x.SubjectId });
             e.HasOne(x => x.TeacherProfile).WithMany(t => t.Qualifications)
                 .HasForeignKey(x => x.TeacherProfileId).OnDelete(DeleteBehavior.Cascade);
-            e.HasQueryFilter(x => currentSchool.IsSuperAdmin || x.SchoolId == currentSchool.SchoolId);
+            e.HasQueryFilter(x => x.SchoolId == currentSchool.SchoolId);
         });
         modelBuilder.Entity<ParentProfile>().HasQueryFilter(pp =>
-            currentSchool.IsSuperAdmin || pp.SchoolId == currentSchool.SchoolId);
+            pp.SchoolId == currentSchool.SchoolId);
         // A former pupil's parents lose access to them with the rest of the
         // app: every parent check goes through these links.
         modelBuilder.Entity<ParentStudent>().HasQueryFilter(ps =>
-            (currentSchool.IsSuperAdmin || ps.SchoolId == currentSchool.SchoolId)
+            (ps.SchoolId == currentSchool.SchoolId)
             && Set<StudentProfile>().Any(s => s.Id == ps.StudentId));
         modelBuilder.Entity<Payment>().HasQueryFilter(p =>
-            currentSchool.IsSuperAdmin || p.SchoolId == currentSchool.SchoolId);
+            p.SchoolId == currentSchool.SchoolId);
         modelBuilder.Entity<PaymentRecipient>().HasQueryFilter(r =>
-            currentSchool.IsSuperAdmin || r.SchoolId == currentSchool.SchoolId);
+            r.SchoolId == currentSchool.SchoolId);
         modelBuilder.Entity<PaymentSchoolClass>().HasQueryFilter(x =>
-            currentSchool.IsSuperAdmin || x.SchoolId == currentSchool.SchoolId);
+            x.SchoolId == currentSchool.SchoolId);
         modelBuilder.Entity<PaymentParent>().HasQueryFilter(x =>
-            currentSchool.IsSuperAdmin || x.SchoolId == currentSchool.SchoolId);
+            x.SchoolId == currentSchool.SchoolId);
         modelBuilder.Entity<PaymentStudent>().HasQueryFilter(x =>
-            currentSchool.IsSuperAdmin || x.SchoolId == currentSchool.SchoolId);
+            x.SchoolId == currentSchool.SchoolId);
         modelBuilder.Entity<Demo.DemoEmail>().HasQueryFilter(x =>
-            currentSchool.IsSuperAdmin || x.SchoolId == currentSchool.SchoolId);
+            x.SchoolId == currentSchool.SchoolId);
         modelBuilder.Entity<Demo.DemoEmail>().HasIndex(x => x.SchoolId);
         modelBuilder.Entity<Demo.DemoContact>().HasIndex(x => x.SchoolId);
 
@@ -704,7 +703,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentSchool
             e.Property(x => x.Kind).HasConversion<string>();
             e.HasIndex(x => x.UserId);
             e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
-            e.HasQueryFilter(x => currentSchool.IsSuperAdmin || x.SchoolId == currentSchool.SchoolId);
+            e.HasQueryFilter(x => x.SchoolId == currentSchool.SchoolId);
         });
         modelBuilder.Entity<Retention.RetentionPolicy>(e =>
         {
@@ -712,7 +711,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentSchool
             e.HasKey(x => x.SchoolId);
             e.Property(x => x.Mode).HasConversion<string>();
             e.HasOne(x => x.School).WithOne().HasForeignKey<Retention.RetentionPolicy>(x => x.SchoolId).OnDelete(DeleteBehavior.Cascade);
-            e.HasQueryFilter(x => currentSchool.IsSuperAdmin || x.SchoolId == currentSchool.SchoolId);
+            e.HasQueryFilter(x => x.SchoolId == currentSchool.SchoolId);
         });
 
         modelBuilder.Entity<Role>(e =>
@@ -722,7 +721,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentSchool
             e.HasIndex(r => new { r.SchoolId, r.Name }).IsUnique();
             e.HasIndex(r => new { r.SchoolId, r.BuiltIn }).IsUnique().HasFilter("\"BuiltIn\" IS NOT NULL");
             e.HasOne(r => r.School).WithMany(s => s.Roles).HasForeignKey(r => r.SchoolId).OnDelete(DeleteBehavior.Cascade);
-            e.HasQueryFilter(r => currentSchool.IsSuperAdmin || r.SchoolId == currentSchool.SchoolId);
+            e.HasQueryFilter(r => r.SchoolId == currentSchool.SchoolId);
         });
         modelBuilder.Entity<RolePermission>(e =>
         {
@@ -755,7 +754,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentSchool
                 .HasFilter("\"Push\" AND \"PushedAt\" IS NULL");
             e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(x => x.Student).WithMany().HasForeignKey(x => x.StudentId).OnDelete(DeleteBehavior.Cascade);
-            e.HasQueryFilter(x => currentSchool.IsSuperAdmin || x.SchoolId == currentSchool.SchoolId);
+            e.HasQueryFilter(x => x.SchoolId == currentSchool.SchoolId);
         });
         modelBuilder.Entity<Notifications.PushDevice>(e =>
         {
@@ -763,7 +762,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentSchool
             e.HasIndex(x => x.Token).IsUnique();
             e.HasIndex(x => x.UserId);
             e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
-            e.HasQueryFilter(x => currentSchool.IsSuperAdmin || x.SchoolId == currentSchool.SchoolId);
+            e.HasQueryFilter(x => x.SchoolId == currentSchool.SchoolId);
         });
 
         modelBuilder.Entity<AccountLink>(e =>
@@ -793,7 +792,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentSchool
             e.Property(x => x.Max).HasConversion<string>();
             e.HasIndex(x => new { x.SchoolId, x.Owner, x.Field, x.Audience }).IsUnique();
             e.HasOne(x => x.School).WithMany().HasForeignKey(x => x.SchoolId).OnDelete(DeleteBehavior.Cascade);
-            e.HasQueryFilter(x => currentSchool.IsSuperAdmin || x.SchoolId == currentSchool.SchoolId);
+            e.HasQueryFilter(x => x.SchoolId == currentSchool.SchoolId);
         });
         modelBuilder.Entity<VisibilityChoice>(e =>
         {
@@ -803,7 +802,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentSchool
             e.Property(x => x.Scope).HasConversion<string>();
             e.HasIndex(x => new { x.PersonId, x.Owner, x.Field, x.Audience }).IsUnique();
             e.HasOne(x => x.Person).WithMany().HasForeignKey(x => x.PersonId).OnDelete(DeleteBehavior.Cascade);
-            e.HasQueryFilter(x => currentSchool.IsSuperAdmin || x.SchoolId == currentSchool.SchoolId);
+            e.HasQueryFilter(x => x.SchoolId == currentSchool.SchoolId);
         });
 
         modelBuilder.Entity<School>().HasData(

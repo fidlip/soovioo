@@ -10,10 +10,8 @@ using Soovioo.Api.Timetable.Rvp;
 
 namespace Soovioo.Api.Evidence;
 
-/// <summary>Self-service settings for the Admin's own school — currently just
-/// the IZO/RED_IZO the matrika export needs. Separate from the SuperAdmin-only
-/// <see cref="SchoolsController"/> so an Admin can fill these in without
-/// needing SuperAdmin involvement.</summary>
+/// <summary>Self-service settings for the Admin's own school: name, contacts,
+/// type, the IZO/RED_IZO the matrika export needs.</summary>
 [Authorize]
 [RequirePermission(Permission.Administration)]
 [ApiController]
@@ -30,7 +28,7 @@ public class MySchoolController(AppDbContext db, ICurrentSchoolContext currentSc
             return NotFound();
         }
 
-        return Ok(await SchoolsController.ToDtoAsync(db, school));
+        return Ok(await SchoolDtos.ToDtoAsync(db, school));
     }
 
     [HttpPut("matrika-ids")]
@@ -47,7 +45,7 @@ public class MySchoolController(AppDbContext db, ICurrentSchoolContext currentSc
         school.RedIzo = request.RedIzo;
         await db.SaveChangesAsync();
 
-        return Ok(await SchoolsController.ToDtoAsync(db, school));
+        return Ok(await SchoolDtos.ToDtoAsync(db, school));
     }
 
     /// <summary>ZŠ/SŠ — switches "žák"/"student" across the UI. Takes effect
@@ -65,7 +63,7 @@ public class MySchoolController(AppDbContext db, ICurrentSchoolContext currentSc
         await ApplyTypeAsync(school, request.Type);
         await db.SaveChangesAsync();
 
-        return Ok(await SchoolsController.ToDtoAsync(db, school));
+        return Ok(await SchoolDtos.ToDtoAsync(db, school));
     }
 
     private async Task ApplyTypeAsync(School school, SchoolType type)
@@ -152,7 +150,7 @@ public class MySchoolController(AppDbContext db, ICurrentSchoolContext currentSc
         school.SetupCompletedAt ??= DateTimeOffset.UtcNow;
         await db.SaveChangesAsync();
 
-        return Ok(await SchoolsController.ToDtoAsync(db, school));
+        return Ok(await SchoolDtos.ToDtoAsync(db, school));
     }
 
     private const int MaxNameLength = 200;
@@ -204,7 +202,7 @@ public class MySchoolController(AppDbContext db, ICurrentSchoolContext currentSc
         school.Phone = phone;
         await db.SaveChangesAsync();
 
-        return Ok(await SchoolsController.ToDtoAsync(db, school));
+        return Ok(await SchoolDtos.ToDtoAsync(db, school));
     }
 
     /// <summary>The account payments (Payments) get paid into — used to
@@ -235,7 +233,7 @@ public class MySchoolController(AppDbContext db, ICurrentSchoolContext currentSc
         }
         await db.SaveChangesAsync();
 
-        return Ok(await SchoolsController.ToDtoAsync(db, school));
+        return Ok(await SchoolDtos.ToDtoAsync(db, school));
     }
 
     /// <summary>"Viditelnost údajů" — for every <see cref="Visibility.Keys"/>

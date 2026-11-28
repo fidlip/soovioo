@@ -5,7 +5,7 @@ import { DateFormatPipe, SupportPresence } from '@soovioo/shared';
 import { SupportTicketDialog } from '../../support-ticket/support-ticket-dialog';
 import { UnreadCountsService } from '../../unread-counts.service';
 
-/** A SuperAdmin in the school as someone ("Vstoupit jako…"), refreshed with
+/** The support in the school as someone ("Vstoupit jako…"), refreshed with
  * the badges: the user they're in as learns it, with what that means; the
  * author of the ticket they came for sees as whom, with the ticket. */
 @Component({

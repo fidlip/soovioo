@@ -31,9 +31,10 @@ public class SupportKeysTests : IDisposable
 
     public void Dispose() => key.Dispose();
 
+    /// <summary>The school seeded last.</summary>
     private AppDbContext Db() => new(
         new DbContextOptionsBuilder<AppDbContext>().UseInMemoryDatabase(dbName).Options,
-        new FakeCurrentSchoolContext(null, isSuperAdmin: true));
+        new FakeCurrentSchoolContext(school is { Id: > 0 } seeded ? seeded.Id : 1));
 
     private SupportKeys Keys(AppDbContext db) => AuthTestServices.SupportKeys(db, clock);
 
@@ -43,7 +44,7 @@ public class SupportKeysTests : IDisposable
         school = new School { Name = "ZŠ Ukázkov", Slug = "ukazkov", SupportAccess = access, SupportAs = scope };
         RoleSeeder.AddMissing(school);
         db.Schools.Add(school);
-        db.Users.Add(new User { Username = SupportController.BuiltInUsername, PasswordHash = "x", IsSuperAdmin = true });
+        db.Users.Add(new User { Username = SupportCarrier.Username, PasswordHash = "" });
         await db.SaveChangesAsync();
         User Account(string username, string first, string last, UserRole role)
         {
@@ -167,7 +168,7 @@ public class SupportKeysTests : IDisposable
         var session = Assert.Single(after.SupportSessions);
         Assert.Equal(TicketId, session.TicketId);
         Assert.Equal(4, session.OperatorId);
-        Assert.Equal("Jana Operátorka", session.SuperAdminUsername);
+        Assert.Equal("Jana Operátorka", session.OperatorName);
         Assert.Empty(after.SupportEntryChallenges);
         Assert.Contains(after.OutboxEvents, e => e.Type == SupportKeys.SessionStartedEvent);
         Assert.Contains(after.OutboxEvents, e => e.Type == SupportKeys.DecidedEvent && e.Payload.Contains("\"Approved\""));

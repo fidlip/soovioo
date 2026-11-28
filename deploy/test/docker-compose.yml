@@ -45,7 +45,6 @@ services:
       Jwt__SigningKey: ${JWT_SIGNING_KEY:?set in .env}
       App__PathBasedTenant: "false"
       App__MainDomain: ${MAIN_DOMAIN:?set in .env}
-      Seed__SuperAdminPassword: ${SUPERADMIN_PASSWORD:-}
       # Every e-mail ends up in Mailpit, never in a real mailbox.
       Smtp__Host: mailpit
       Smtp__Port: "1025"

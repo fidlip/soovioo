@@ -16,8 +16,7 @@ namespace Soovioo.Api.Live;
 /// (<see cref="LivePublisher"/>) — once it's committed, so the page reading
 /// it again finds it: notifications and conversations read or new (the
 /// badges of whom they are, and of the accounts linked to them), accounts
-/// linked or unlinked, feedback
-/// (the SuperAdmins), a support ticket, its thread and its visits (the
+/// linked or unlinked, a support ticket, its thread and its visits (the
 /// ticket's detail), a support session ended or switched (its tab, and the
 /// banners of whom it is in as and of the ticket's author).</summary>
 public class LiveChanges(LivePublisher publisher, ILogger<LiveChanges> logger)

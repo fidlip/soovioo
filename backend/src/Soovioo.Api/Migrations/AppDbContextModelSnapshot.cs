@@ -451,9 +451,6 @@ namespace Soovioo.Api.Migrations
                     b.Property<DateTimeOffset?>("InvitationTokenExpiresAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<bool>("IsSuperAdmin")
-                        .HasColumnType("boolean");
-
                     b.Property<string>("LeaveNote")
                         .HasColumnType("text");
 
@@ -2778,6 +2775,9 @@ namespace Soovioo.Api.Migrations
                     b.Property<int?>("AsUserId")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("CarrierUserId")
+                        .HasColumnType("integer");
+
                     b.Property<DateTimeOffset?>("DisconnectedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -2799,6 +2799,10 @@ namespace Soovioo.Api.Migrations
                     b.Property<int?>("OperatorId")
                         .HasColumnType("integer");
 
+                    b.Property<string>("OperatorName")
+                        .IsRequired()
+                        .HasColumnType("text");
+
                     b.Property<string>("RefreshSecretHash")
                         .HasColumnType("text");
 
@@ -2811,13 +2815,6 @@ namespace Soovioo.Api.Migrations
 
                     b.Property<DateTimeOffset>("StartedAt")
                         .HasColumnType("timestamp with time zone");
-
-                    b.Property<int?>("SuperAdminUserId")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("SuperAdminUsername")
-                        .IsRequired()
-                        .HasColumnType("text");
 
                     b.PrimitiveCollection<List<int>>("SupportAsUserIds")
                         .IsRequired()
@@ -2835,9 +2832,9 @@ namespace Soovioo.Api.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("SchoolId");
+                    b.HasIndex("CarrierUserId");
 
-                    b.HasIndex("SuperAdminUserId");
+                    b.HasIndex("SchoolId");
 
                     b.ToTable("SupportSessions");
                 });
@@ -4834,20 +4831,20 @@ namespace Soovioo.Api.Migrations
 
             modelBuilder.Entity("Soovioo.Api.Support.SupportSession", b =>
                 {
+                    b.HasOne("Soovioo.Api.Auth.User", "CarrierUser")
+                        .WithMany()
+                        .HasForeignKey("CarrierUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Soovioo.Api.Evidence.School", "School")
                         .WithMany()
                         .HasForeignKey("SchoolId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("Soovioo.Api.Auth.User", "SuperAdminUser")
-                        .WithMany()
-                        .HasForeignKey("SuperAdminUserId")
-                        .OnDelete(DeleteBehavior.SetNull);
+                    b.Navigation("CarrierUser");
 
                     b.Navigation("School");
-
-                    b.Navigation("SuperAdminUser");
                 });
 
             modelBuilder.Entity("Soovioo.Api.Timetable.ClassCurriculumItem", b =>

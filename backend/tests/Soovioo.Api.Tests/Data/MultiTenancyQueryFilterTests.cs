@@ -22,10 +22,8 @@ public class MultiTenancyQueryFilterTests
             .UseInMemoryDatabase(Guid.NewGuid().ToString())
             .Options;
 
-        // Seeding runs with a SuperAdmin context so both schools' rows are
-        // actually written (a non-SuperAdmin context would silently only
-        // ever see its own school via the filter while reading back).
-        using var seedDb = new AppDbContext(options, new FakeCurrentSchoolContext(null, isSuperAdmin: true));
+        // Writes aren't filtered; a context without a school writes both schools' rows.
+        using var seedDb = new AppDbContext(options, new FakeCurrentSchoolContext(null));
         var schoolA = new School { Name = "Škola A", Slug = "a" };
         var schoolB = new School { Name = "Škola B", Slug = "b" };
         seedDb.Schools.AddRange(schoolA, schoolB);
@@ -87,17 +85,6 @@ public class MultiTenancyQueryFilterTests
     }
 
     [Fact]
-    public void SuperAdminSeesStudentsAcrossAllSchools()
-    {
-        var (options, _, _) = SeedTwoSchools();
-        using var db = new AppDbContext(options, new FakeCurrentSchoolContext(null, isSuperAdmin: true));
-
-        var students = db.Students.ToList();
-
-        Assert.Equal(2, students.Count);
-    }
-
-    [Fact]
     public void AdminOfSchoolASeesOnlySchoolAsEvents()
     {
         var (options, schoolAId, _) = SeedTwoSchools();
@@ -110,12 +97,12 @@ public class MultiTenancyQueryFilterTests
     }
 
     [Fact]
-    public void RequestWithNoSchoolIdAndNotSuperAdminSeesNothing()
+    public void RequestWithNoSchoolIdSeesNothing()
     {
         // Shape of an unauthenticated/misconfigured request — must fail closed
         // (see no rows), never fail open (see everyone's data).
         var (options, _, _) = SeedTwoSchools();
-        using var db = new AppDbContext(options, new FakeCurrentSchoolContext(null, isSuperAdmin: false));
+        using var db = new AppDbContext(options, new FakeCurrentSchoolContext(null));
 
         Assert.Empty(db.Students.ToList());
     }

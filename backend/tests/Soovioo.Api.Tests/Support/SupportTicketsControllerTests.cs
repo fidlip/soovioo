@@ -25,7 +25,8 @@ public class SupportTicketsControllerTests
     private readonly Soovioo.Api.Tests.Live.RecordingHub hub = new();
     private readonly FakeBackofficeTickets backoffice = new();
 
-    private AppDbContext SuperAdminDb() => new(Options(), new FakeCurrentSchoolContext(null, isSuperAdmin: true));
+    /// <summary>The test's only school (id 1).</summary>
+    private AppDbContext TheSchoolsDb() => new(Options(), new FakeCurrentSchoolContext(1));
 
     private AppDbContext SchoolDb(int schoolId) => new(Options(), new FakeCurrentSchoolContext(schoolId));
 
@@ -72,18 +73,18 @@ public class SupportTicketsControllerTests
         };
     }
 
-    private record World(School School, User SuperAdmin, User Other, User Admin, User Deputy, User Teacher);
+    private record World(School School, User Carrier, User Other, User Admin, User Deputy, User Teacher);
 
     /// <summary>Two admins, and a teacher with Administrace who isn't one.</summary>
     private async Task<World> SeedAsync(SupportAccess access = SupportAccess.Approval)
     {
-        using var db = SuperAdminDb();
+        using var db = TheSchoolsDb();
         var school = new School { Name = "ZŠ Test", Slug = "test", SupportAccess = access, SupportAs = SupportAsScope.Admin };
         RoleSeeder.AddMissing(school);
         db.Schools.Add(school);
-        var superAdmin = new User { Username = "superadmin", PasswordHash = "x", IsSuperAdmin = true };
-        var other = new User { Username = "druhy", PasswordHash = "x", IsSuperAdmin = true };
-        db.Users.AddRange(superAdmin, other);
+        var carrier = new User { Username = "podpora", PasswordHash = "x" };
+        var other = new User { Username = "druhy", PasswordHash = "x" };
+        db.Users.AddRange(carrier, other);
         await db.SaveChangesAsync();
         var adminRole = school.Roles.Single(r => r.BuiltIn == UserRole.Admin);
         var teacherRole = school.Roles.Single(r => r.BuiltIn == UserRole.Teacher);
@@ -96,7 +97,7 @@ public class SupportTicketsControllerTests
         var teacher = Account("ucitel", teacherRole);
         db.Users.AddRange(admin, deputy, teacher);
         await db.SaveChangesAsync();
-        return new World(school, superAdmin, other, admin, deputy, teacher);
+        return new World(school, carrier, other, admin, deputy, teacher);
     }
 
     private static T Ok<T>(ActionResult<T> result) =>
@@ -113,10 +114,10 @@ public class SupportTicketsControllerTests
 
     private async Task<int> SessionAsync(World w, int ticketId)
     {
-        using var db = SuperAdminDb();
+        using var db = TheSchoolsDb();
         var session = new SupportSession
         {
-            SuperAdminUserId = w.SuperAdmin.Id, SuperAdminUsername = "superadmin", SchoolId = w.School.Id,
+            CarrierUserId = w.Carrier.Id, OperatorName = "Jana Operátorka", SchoolId = w.School.Id,
             TicketId = ticketId, TicketTitle = "Import žáků", TicketAuthorUserId = w.Admin.Id,
             StartedAt = clock.Now, ExpiresAt = clock.Now.AddHours(2), DisconnectedAt = clock.Now,
         };
@@ -241,7 +242,7 @@ public class SupportTicketsControllerTests
             Assert.IsType<BadRequestObjectResult>((await School(db, w).CancelTicket(id, new CancelSupportTicketRequest("Znovu"))).Result);
         }
         Assert.Equal(StatusCodes.Status401Unauthorized, await GuardAsync(sessionId));
-        using (var db = SuperAdminDb())
+        using (var db = TheSchoolsDb())
         {
             var session = db.SupportSessions.Single();
             Assert.Equal("reditel", session.EndedBy);
@@ -335,11 +336,11 @@ public class SupportTicketsControllerTests
         using (var db = SchoolDb(w.School.Id))
         {
             SupportController Leaving() => new(
-                db, AuthTestServices.SupportSessions(db, clock), AuthTestServices.RefreshTokens(db, clock), clock)
+                db, AuthTestServices.SupportSessions(db, clock), clock)
             {
                 ControllerContext = new ControllerContext
                 {
-                    HttpContext = Http(w.SuperAdmin.Id, new Claim(SupportClaims.SessionId, sessionId.ToString())),
+                    HttpContext = Http(w.Carrier.Id, new Claim(SupportClaims.SessionId, sessionId.ToString())),
                 },
             };
             Assert.IsNotType<NoContentResult>(await Leaving().EndCurrentSession(
@@ -365,7 +366,7 @@ public class SupportTicketsControllerTests
         Assert.Equal(StatusCodes.Status200OK, await GuardAsync(sessionId));
         clock.Now = started.AddSeconds(30);
         await GuardAsync(sessionId);
-        using (var db = SuperAdminDb())
+        using (var db = TheSchoolsDb())
         {
             Assert.Equal(started, db.SupportSessions.Single().LastSeenAt);
         }
@@ -393,14 +394,14 @@ public class SupportTicketsControllerTests
         await SetDisconnectedAsync(clock.Now);
 
         clock.Now = started.AddMinutes(19);
-        using (var db = SuperAdminDb())
+        using (var db = TheSchoolsDb())
         {
             await new SupportSessionIdleJob(db, hub.Publisher(), clock).RunAsync();
             Assert.Equal(started.AddHours(2), db.SupportSessions.Single().ExpiresAt);
         }
 
         clock.Now = started.AddMinutes(20);
-        using (var db = SuperAdminDb())
+        using (var db = TheSchoolsDb())
         {
             await new SupportSessionIdleJob(db, hub.Publisher(), clock).RunAsync();
             Assert.Equal(started.AddMinutes(5), db.SupportSessions.Single().ExpiresAt);
@@ -415,7 +416,7 @@ public class SupportTicketsControllerTests
 
         async Task SetDisconnectedAsync(DateTimeOffset? at)
         {
-            using var db = SuperAdminDb();
+            using var db = TheSchoolsDb();
             db.SupportSessions.Single().DisconnectedAt = at;
             await db.SaveChangesAsync();
         }
@@ -431,14 +432,14 @@ public class SupportTicketsControllerTests
         var started = clock.Now;
         clock.Now = started.AddHours(2).AddSeconds(-30);
         await GuardAsync(sessionId);
-        using (var db = SuperAdminDb())
+        using (var db = TheSchoolsDb())
         {
             await new SupportSessionIdleJob(db, hub.Publisher(), clock).RunAsync();
         }
         Assert.Empty(hub.Sent);
 
         clock.Now = started.AddHours(2).AddSeconds(30);
-        using (var db = SuperAdminDb())
+        using (var db = TheSchoolsDb())
         {
             await new SupportSessionIdleJob(db, hub.Publisher(), clock).RunAsync();
         }
@@ -448,7 +449,7 @@ public class SupportTicketsControllerTests
 
         hub.Sent.Clear();
         clock.Now = started.AddHours(2).AddMinutes(3);
-        using (var db = SuperAdminDb())
+        using (var db = TheSchoolsDb())
         {
             await new SupportSessionIdleJob(db, hub.Publisher(), clock).RunAsync();
         }
@@ -468,8 +469,6 @@ public class SupportTicketsControllerTests
         Assert.True(Ok(await Policy(db, w.Admin.Id, w.School.Id).GetSchoolSupport()).CanChange);
         Assert.Equal(SupportAccess.Always, Ok(await Policy(db, w.Admin.Id, w.School.Id)
             .SetAccess(new SetSupportAccessRequest(SupportAccess.Always))).Access);
-        // Nobody outside the school hears of it.
-        Assert.Empty(db.Notifications.IgnoreQueryFilters().Where(n => n.Type == NotificationType.SupportTicket));
     }
 
     [Fact]
@@ -494,7 +493,6 @@ public class SupportTicketsControllerTests
         Assert.Contains(NotificationType.SupportTicketUpdate, NotificationsController.TypesFor([Built(UserRole.Admin)]));
         Assert.DoesNotContain(NotificationType.SupportTicketUpdate, NotificationsController.TypesFor([Built(UserRole.Teacher)]));
         Assert.DoesNotContain(NotificationType.SupportTicketUpdate, NotificationsController.TypesFor([Built(UserRole.Parent)]));
-        Assert.DoesNotContain(NotificationType.SupportTicket, NotificationsController.TypesFor([Built(UserRole.Admin)]));
     }
 
     [Fact]
@@ -594,7 +592,7 @@ public class SupportTicketsControllerTests
     /// <summary>The status a request with this session's support token ends with.</summary>
     private async Task<int> GuardAsync(int sessionId)
     {
-        using var db = SuperAdminDb();
+        using var db = TheSchoolsDb();
         var http = Http(1, new Claim(SupportClaims.SessionId, sessionId.ToString()));
         await new SupportSessionGuardMiddleware(_ => Task.CompletedTask).InvokeAsync(http, db, clock);
         return http.Response.StatusCode;

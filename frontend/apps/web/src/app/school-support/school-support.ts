@@ -71,7 +71,7 @@ export class SchoolSupportSection {
   protected ticketDescription = '';
   protected estimateRequested = false;
 
-  /** In support mode the SuperAdmin can only look — the school decides. */
+  /** In support mode the support can only look — the school decides. */
   protected readonly readOnly =
     inject(AuthApiService).getSupportInfo() !== null;
 

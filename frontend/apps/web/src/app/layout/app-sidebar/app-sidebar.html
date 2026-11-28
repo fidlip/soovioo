@@ -88,38 +88,7 @@
         >{{ unread.notifications() }}</span
       >}
     </button>
-    @if (isSuperAdmin()) {
-    <a
-      routerLink="/superadmin"
-      [routerLinkActiveOptions]="{ exact: true }"
-      routerLinkActive="!text-primary bg-primary-50 dark:bg-primary-950/50"
-      class="app-nav-link text-surface-600 hover:bg-surface-100 dark:text-surface-300 dark:hover:bg-surface-800"
-      aria-label="Správa škol"
-      title="Správa škol"
-      ><app-icon name="school" /><span class="app-nav-label"
-        >Správa škol</span
-      ></a
-    >
-    <a
-      routerLink="/superadmin/superadmins"
-      routerLinkActive="!text-primary bg-primary-50 dark:bg-primary-950/50"
-      class="app-nav-link text-surface-600 hover:bg-surface-100 dark:text-surface-300 dark:hover:bg-surface-800"
-      aria-label="Superadmini"
-      title="Superadmini"
-      ><app-icon name="superadmins" /><span class="app-nav-label"
-        >Superadmini</span
-      ></a
-    >
-    <a
-      routerLink="/superadmin/logs"
-      routerLinkActive="!text-primary bg-primary-50 dark:bg-primary-950/50"
-      class="app-nav-link text-surface-600 hover:bg-surface-100 dark:text-surface-300 dark:hover:bg-surface-800"
-      aria-label="Logy"
-      title="Logy"
-      ><app-icon name="logs" /><span class="app-nav-label">Logy</span></a
-    >
-    } @else { @for (item of navItems(); track item.icon) { @if
-    (showsNavItem(item)) {
+    @for (item of navItems(); track item.icon) { @if (showsNavItem(item)) {
     <a
       [routerLink]="item.link"
       routerLinkActive="!text-primary bg-primary-50 dark:bg-primary-950/50"
@@ -134,7 +103,7 @@
         >{{ unread.messages() }}</span
       >}</a
     >
-    } } }
+    } }
   </nav>
 
   <div

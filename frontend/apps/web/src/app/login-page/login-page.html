@@ -15,7 +15,7 @@
       @if (school()?.isDemo) { Za koho se chcete podívat? } @else { Přihlášení }
     </h1>
     <p class="mt-1 text-sm text-surface-500 dark:text-surface-400">
-      {{ schoolSlug ? (schoolName() ?? schoolSlug) : 'SuperAdmin' }}
+      {{ schoolName() ?? schoolSlug }}
     </p>
   </div>
 
@@ -90,7 +90,7 @@
       <p-button type="submit" label="Přihlásit se" styleClass="w-full" />
     </form>
   </p-card>
-  } @if (showDemoAccounts && !school()?.isDemo) { @if (schoolSlug) {
+  } @if (showDemoAccounts && !school()?.isDemo && schoolSlug) {
   <p class="text-center text-xs text-surface-500 dark:text-surface-400">
     Demo účty:
     <code
@@ -110,13 +110,5 @@
       >zak/zak123</code
     >
   </p>
-  } @else {
-  <p class="text-center text-xs text-surface-500 dark:text-surface-400">
-    Demo účet:
-    <code
-      class="rounded bg-surface-100 px-1 py-0.5 font-mono dark:bg-surface-800"
-      >superadmin/superadmin123</code
-    >
-  </p>
-  } }
+  }
 </div>

@@ -148,7 +148,7 @@ export class LoginPage {
         rememberMe: this.rememberMe,
       })
       .subscribe({
-        next: (response) => {
+        next: () => {
           if (this.linkFragment !== null) {
             this.router.navigate(
               [...this.schoolContext.link('account'), 'link'],
@@ -157,22 +157,14 @@ export class LoginPage {
             return;
           }
           if (this.authApi.mustChangePassword()) {
-            this.router.navigate(
-              response.role === 'SuperAdmin'
-                ? ['/superadmin', 'settings']
-                : this.schoolContext.link('settings'),
-            );
+            this.router.navigate(this.schoolContext.link('settings'));
             return;
           }
-          if (response.role !== 'SuperAdmin' && this.returnUrl) {
+          if (this.returnUrl) {
             this.router.navigateByUrl(this.returnUrl);
             return;
           }
-          this.router.navigate(
-            response.role === 'SuperAdmin'
-              ? ['/superadmin']
-              : this.schoolContext.link('home'),
-          );
+          this.router.navigate(this.schoolContext.link('home'));
         },
         error: (err: unknown) =>
           this.error.set(

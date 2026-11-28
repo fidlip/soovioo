@@ -1,7 +1,7 @@
 namespace Soovioo.Api.Evidence;
 
 /// <summary>The tenant root. Every other entity belongs to exactly one School
-/// (except SuperAdmin users, whose SchoolId is null).</summary>
+/// (except the <see cref="Support.SupportCarrier"/> account).</summary>
 public class School
 {
     public int Id { get; set; }
@@ -113,7 +113,7 @@ public class School
     public int MainBlockFrom { get; set; } = 1;
     public int MainBlockTo { get; set; } = 4;
 
-    /// <summary>When a SuperAdmin may enter the school in support mode.</summary>
+    /// <summary>When the support may enter the school in support mode.</summary>
     public Support.SupportAccess SupportAccess { get; set; } = Support.SupportAccess.Approval;
 
     /// <summary>Whether the support enters as the school's admin, or only

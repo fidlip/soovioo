@@ -4,5 +4,4 @@ namespace Soovioo.Api.Auth;
 public class FixedSchoolContext(int schoolId) : ICurrentSchoolContext
 {
     public int? SchoolId { get; } = schoolId;
-    public bool IsSuperAdmin => false;
 }

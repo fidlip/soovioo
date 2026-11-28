@@ -22,7 +22,7 @@ public class RolesTests
             new FakeCurrentSchoolContext(SchoolId)).WithSchoolYears(SchoolId);
 
     private static RolesController Roles(AppDbContext db) =>
-        new(db, new FakeCurrentSchoolContext(SchoolId)) { ControllerContext = TestRoles.Context(db, 999, UserRole.Admin) };
+        new(db, new FakeCurrentSchoolContext(SchoolId), new Notifier(db, TimeProvider.System)) { ControllerContext = TestRoles.Context(db, 999, UserRole.Admin) };
 
     private static GradesController Grades(AppDbContext db, System.Security.Claims.ClaimsPrincipal user) =>
         new(db, new FakeCurrentSchoolContext(SchoolId), new Notifier(db, TimeProvider.System)) { ControllerContext = TestRoles.Context(user) };

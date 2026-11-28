@@ -12,10 +12,9 @@ namespace Soovioo.Api.Auth;
 
 /// <summary>Self-service profile for the caller's own <see cref="User"/> row —
 /// unlike <see cref="UsersController"/> (Admin-only, manages anyone in the
-/// school), every logged-in role (including SuperAdmin) can read/update their
+/// school), every logged-in role can read/update their
 /// own contact info and password here.</summary>
 [Authorize]
-[AllowSuperAdmin] // the SuperAdmin's own profile and password
 [Support.OwnAccount]
 [ApiController]
 [Route("api/users/me")]
@@ -234,7 +233,7 @@ public class MyProfileController(
                 s.Id == schoolId && s.ParentPhotos);
         }
         var kind = user.ActiveRole?.Kind;
-        return new(user.Id, user.Username, PersonNames.Display(user), user.ActiveRole?.Name ?? nameof(UserRole.SuperAdmin), user.Person?.Phone, user.Person?.Email,
+        return new(user.Id, user.Username, PersonNames.Display(user), user.ActiveRole?.Name ?? "", user.Person?.Phone, user.Person?.Email,
             PhotoStorage.Token(user.Person?.PhotoKey), canUploadPhoto,
             CanSetNickname: kind is RoleKind.Parent or RoleKind.Student,
             Nickname: user.Person?.Nickname,

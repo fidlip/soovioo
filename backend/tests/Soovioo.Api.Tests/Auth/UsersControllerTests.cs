@@ -32,8 +32,8 @@ public class UsersControllerTests
     {
         var identity = new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, currentUserId.ToString())]);
         return new UsersController(
-            db, new FakeCurrentSchoolContext(SchoolId), emailSender ?? new FakeEmailSender(), Options.Create(linkOptions ?? LinkOptions),
-            AuthTestServices.RefreshTokens(db), NullLogger<UsersController>.Instance)
+            db, new FakeCurrentSchoolContext(SchoolId), AuthTestServices.Invitations(db, emailSender, linkOptions ?? LinkOptions),
+            new Soovioo.Api.Notifications.Notifier(db, TimeProvider.System), AuthTestServices.RefreshTokens(db))
         {
             ControllerContext = new ControllerContext
             {
@@ -88,6 +88,22 @@ public class UsersControllerTests
 
         var dto = Assert.IsType<UserDto>(Assert.IsType<OkObjectResult>(result.Result).Value);
         Assert.Equal("ucitelka", dto.Username);
+    }
+
+    [Fact]
+    public async Task ChangedRolesAreNotifiedToTheUserAndAnEditWithoutChangeIsNot()
+    {
+        using var db = NewDb();
+        var user = NewUser(db, "ucitel", UserRole.Teacher, UserRole.Parent);
+        var person = user.Person!;
+
+        await NewController(db, 999).UpdateUser(user.Id, new UpdateUserRequest("ucitel", Ids(db, UserRole.Teacher, UserRole.Parent), person.Id));
+        Assert.Empty(db.Notifications);
+        await NewController(db, 999).UpdateUser(user.Id, new UpdateUserRequest("ucitel", Ids(db, UserRole.Teacher, UserRole.Admin), person.Id));
+
+        var notice = Assert.Single(db.Notifications);
+        Assert.Equal((user.Id, Soovioo.Api.Notifications.NotificationType.RolesChanged), (notice.UserId, notice.Type));
+        Assert.Equal("Nová role: Admin. Odebraná role: Rodič.", notice.Body);
     }
 
     [Fact]

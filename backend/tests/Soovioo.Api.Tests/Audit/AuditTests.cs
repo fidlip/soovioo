@@ -22,7 +22,7 @@ public class AuditTests
     private static AppDbContext NewDb() =>
         new(
             new DbContextOptionsBuilder<AppDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options,
-            new FakeCurrentSchoolContext(null, isSuperAdmin: true));
+            new FakeCurrentSchoolContext(null));
 
     private static ClaimsPrincipal Principal(int userId, string username, string role, int? schoolId, params Claim[] extra)
     {
@@ -172,7 +172,7 @@ public class AuditTests
     }
 
     [Fact]
-    public async Task ACrossSchoolEndpointGoesOnlyToTheSuperAdminsLogWithoutItsPayload()
+    public async Task ACrossSchoolEndpointGoesToNoSchoolsLogWithoutItsPayload()
     {
         using var db = NewDb();
         var context = Request("POST", "/api/linked-accounts", """{"schoolSlug":"udoli","username":"novak","password":"x"}""",
@@ -214,8 +214,8 @@ public class AuditTests
     public async Task SupportModeIsFlaggedAndRouteIdNamesADeletion()
     {
         using var db = NewDb();
-        var context = Request("DELETE", "/api/classrooms/4", user: Principal(1, "superadmin", "Admin", 3,
-            new Claim(SupportClaims.SessionId, "7"), new Claim(SupportClaims.By, "superadmin")),
+        var context = Request("DELETE", "/api/classrooms/4", user: Principal(1, "Jana Operátorka", "Admin", 3,
+            new Claim(SupportClaims.SessionId, "7"), new Claim(SupportClaims.By, "Jana Operátorka")),
             controller: typeof(ClassroomsController), action: nameof(ClassroomsController.DeleteClassroom));
         context.Request.RouteValues["id"] = "4";
 
@@ -223,19 +223,19 @@ public class AuditTests
 
         var entry = Assert.Single(db.AuditLogEntries);
         Assert.Equal(7, entry.SupportSessionId);
-        Assert.Equal("superadmin", entry.SupportBy);
+        Assert.Equal("Jana Operátorka", entry.SupportBy);
         Assert.Equal(3, entry.SchoolId);
         Assert.Equal("Smazána učebna #4", entry.Description);
     }
 
     [Fact]
-    public async Task SupportModeAsAUserIsTheSuperAdminsAsWhomOnTheSide()
+    public async Task SupportModeAsAUserIsTheSupportAsWhomOnTheSide()
     {
         using var db = NewDb();
         var context = Request("DELETE", "/api/classrooms/4", user: Principal(42, "novak", "Staff", 3,
             new Claim("roleName", "Učitel"),
-            new Claim(SupportClaims.SessionId, "7"), new Claim(SupportClaims.By, "superadmin"),
-            new Claim(SupportClaims.SuperAdminId, "1"), new Claim(SupportClaims.AsUserId, "42"),
+            new Claim(SupportClaims.SessionId, "7"), new Claim(SupportClaims.By, "Jana Operátorka"),
+            new Claim(SupportClaims.CarrierId, "1"), new Claim(SupportClaims.AsUserId, "42"),
             new Claim(SupportClaims.As, "učitel Jan Novák")),
             controller: typeof(ClassroomsController), action: nameof(ClassroomsController.DeleteClassroom));
 
@@ -243,7 +243,7 @@ public class AuditTests
 
         var entry = Assert.Single(db.AuditLogEntries);
         Assert.Equal(1, entry.UserId);
-        Assert.Equal("superadmin", entry.Username);
+        Assert.Equal("Jana Operátorka", entry.Username);
         Assert.Equal(42, entry.AsUserId);
         Assert.Equal("učitel Jan Novák", entry.AsUserName);
         Assert.Equal("Učitel", entry.Role);
@@ -327,22 +327,18 @@ public class AuditTests
     }
 
     [Fact]
-    public async Task SchoolAdminSeesOnlyTheirOwnSchoolWhateverTheyAskFor()
+    public async Task SchoolAdminSeesOnlyTheirOwnSchool()
     {
         using var db = NewDb();
         db.AuditLogEntries.AddRange(Entry(1), Entry(1, area: "Platby"), Entry(2), Entry(null));
         await db.SaveChangesAsync();
 
         var adminView = Assert.IsType<PagedResult<AuditLogEntryDto>>(Assert.IsType<OkObjectResult>(
-            (await LogController(db, Principal(5, "admin", "Admin", 1)).GetEntries(new AuditLogFilter(SchoolId: 2))).Result).Value);
-        var superView = Assert.IsType<PagedResult<AuditLogEntryDto>>(Assert.IsType<OkObjectResult>(
-            (await LogController(db, Principal(9, "superadmin", "SuperAdmin", null)).GetEntries(new AuditLogFilter())).Result).Value);
+            (await LogController(db, Principal(5, "admin", "Admin", 1)).GetEntries(new AuditLogFilter())).Result).Value);
         var filtered = Assert.IsType<PagedResult<AuditLogEntryDto>>(Assert.IsType<OkObjectResult>(
             (await LogController(db, Principal(5, "admin", "Admin", 1)).GetEntries(new AuditLogFilter(Area: "Platby"))).Result).Value);
 
         Assert.Equal(2, adminView.TotalCount);
-        Assert.All(adminView.Items, e => Assert.Equal(1, e.SchoolId));
-        Assert.Equal(4, superView.TotalCount);
         Assert.Equal("Platby", Assert.Single(filtered.Items).Area);
     }
 

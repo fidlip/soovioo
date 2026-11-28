@@ -369,12 +369,11 @@ describe('AuthApiService', () => {
       expect(service.isAdmin()).toBe(true);
     });
 
-    it('allows nothing without a token or for a SuperAdmin', () => {
+    it('allows nothing without a token or without a role', () => {
       expect(service.can('GradesRead')).toBe(false);
       expect(service.getRoles()).toEqual([]);
 
-      tokenStorage.setToken(jwt({ role: 'SuperAdmin' }));
-      expect(service.isSuperAdmin()).toBe(true);
+      tokenStorage.setToken(jwt({}));
       expect(service.can('Administration')).toBe(false);
       expect(service.getActiveRole()).toBeNull();
     });
@@ -413,7 +412,9 @@ describe('AuthApiService', () => {
     });
 
     it('does not refresh after a 403 in support mode', () => {
-      tokenStorage.setToken(jwt({ role: 'Staff', supportBy: 'superadmin' }));
+      tokenStorage.setToken(
+        jwt({ role: 'Staff', supportBy: 'Jana Operátorka' }),
+      );
       tokenStorage.setRefreshToken('r1');
       const http = TestBed.inject(HttpClient);
       http.get('http://test/api/grades').subscribe({ error: () => undefined });

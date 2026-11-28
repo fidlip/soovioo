@@ -40,10 +40,6 @@ internal static class TestRoles
             claims.Add(new Claim(ClaimTypes.Role, role.Kind.ToString()));
             claims.Add(new Claim(PermissionAccess.RoleIdClaim, role.Id.ToString()));
         }
-        else
-        {
-            claims.Add(new Claim(ClaimTypes.Role, nameof(UserRole.SuperAdmin)));
-        }
         if (user.SchoolId is { } schoolId)
         {
             claims.Add(new Claim("schoolId", schoolId.ToString()));

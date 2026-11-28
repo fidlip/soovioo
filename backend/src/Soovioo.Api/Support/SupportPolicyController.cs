@@ -31,8 +31,8 @@ public class SupportPolicyController(
         return Ok(await DtoAsync(school));
     }
 
-    /// <summary>The school's admin, not in support mode — the SuperAdmin
-    /// can't let themselves in. Never revokes the support's keys.</summary>
+    /// <summary>The school's admin, not in support mode — the support
+    /// can't let itself in. Never revokes the support's keys.</summary>
     [HttpPut("api/my-school/support-access")]
     [RequirePermission(Permission.Administration)]
     [AuditAction("Změněn přístup podpory do školy")]

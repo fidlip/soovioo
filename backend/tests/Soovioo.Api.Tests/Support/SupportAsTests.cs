@@ -19,7 +19,8 @@ public class SupportAsTests
     private readonly string dbName = Guid.NewGuid().ToString();
     private readonly FakeClock clock = new(new DateTimeOffset(2026, 11, 9, 10, 0, 0, TimeSpan.Zero));
 
-    private AppDbContext SuperAdminDb() => new(Options(), new FakeCurrentSchoolContext(null, isSuperAdmin: true));
+    /// <summary>The test's only school (id 1).</summary>
+    private AppDbContext TheSchoolsDb() => new(Options(), new FakeCurrentSchoolContext(1));
 
     private AppDbContext SchoolDb(int schoolId) => new(Options(), new FakeCurrentSchoolContext(schoolId));
 
@@ -47,24 +48,24 @@ public class SupportAsTests
         };
 
     private SupportController Support(AppDbContext db, IEnumerable<Claim> claims) =>
-        new(db, AuthTestServices.SupportSessions(db, clock), AuthTestServices.RefreshTokens(db, clock), clock)
+        new(db, AuthTestServices.SupportSessions(db, clock), clock)
         {
             ControllerContext = new ControllerContext { HttpContext = Http(claims) },
         };
 
-    private record World(School School, User SuperAdmin, User Admin, User Teacher, User Teacher2, User Student, int TicketId)
+    private record World(School School, User Carrier, User Admin, User Teacher, User Teacher2, User Student, int TicketId)
     {
         public Role RoleOf(UserRole builtIn) => School.Roles.Single(r => r.BuiltIn == builtIn);
     }
 
     private async Task<World> SeedAsync()
     {
-        using var db = SuperAdminDb();
+        using var db = TheSchoolsDb();
         var school = new School { Name = "ZŠ Ukázkov", Slug = "ukazkov", SupportAccess = SupportAccess.Always };
         RoleSeeder.AddMissing(school);
         db.Schools.Add(school);
-        var superAdmin = new User { Username = "superadmin", PasswordHash = "x", IsSuperAdmin = true };
-        db.Users.Add(superAdmin);
+        var carrier = new User { Username = "podpora", PasswordHash = "x" };
+        db.Users.Add(carrier);
         await db.SaveChangesAsync();
         User Account(string username, string first, string last, params UserRole[] roles)
         {
@@ -83,7 +84,7 @@ public class SupportAsTests
         var teacher2 = Account("mala", "Eva", "Malá", UserRole.Teacher);
         var student = Account("zak", "Petr", "Žák", UserRole.Student);
         await db.SaveChangesAsync();
-        return new World(school, superAdmin, admin, teacher, teacher2, student, 3);
+        return new World(school, carrier, admin, teacher, teacher2, student, 3);
     }
 
     private async Task SchoolAllowsAsync(World w, SupportAsScope scope)
@@ -100,13 +101,13 @@ public class SupportAsTests
 
     private async Task<IReadOnlyList<SupportAsUserDto>> CandidatesAsync(World w)
     {
-        using var db = SuperAdminDb();
+        using var db = TheSchoolsDb();
         return await SupportAsPolicy.CandidatesAsync(db, db.Schools.Single(), NewSession(w));
     }
 
     private SupportSession NewSession(World w) => new()
     {
-        SuperAdminUserId = w.SuperAdmin.Id, SuperAdminUsername = "superadmin", SchoolId = w.School.Id,
+        CarrierUserId = w.Carrier.Id, OperatorName = "Jana Operátorka", SchoolId = w.School.Id,
         TicketId = w.TicketId, TicketTitle = "Rozvrh", TicketAuthorUserId = w.Admin.Id, SupportAsUserIds = named,
     };
 
@@ -114,7 +115,7 @@ public class SupportAsTests
     /// the admin): the login, or why not.</summary>
     private async Task<(LoginResponse? Login, string? Refused)> EnterAsync(World w, int? userId = null, int? roleId = null)
     {
-        using var db = SuperAdminDb();
+        using var db = TheSchoolsDb();
         var session = NewSession(w);
         session.School = db.Schools.Single();
         var sessions = AuthTestServices.SupportSessions(db, clock);
@@ -162,7 +163,7 @@ public class SupportAsTests
         Assert.NotNull((await EnterAsync(w, w.Teacher.Id)).Refused);
 
         var claims = await TokenAsync(w);
-        Assert.Equal(w.SuperAdmin.Id.ToString(), Claim(claims, ClaimTypes.NameIdentifier));
+        Assert.Equal(w.Carrier.Id.ToString(), Claim(claims, ClaimTypes.NameIdentifier));
         Assert.Equal("Admin", Claim(claims, "roleName"));
         Assert.Null(Claim(claims, SupportClaims.AsUserId));
     }
@@ -178,7 +179,7 @@ public class SupportAsTests
         var claims = await TokenAsync(w, w.Teacher.Id);
         Assert.Equal(w.Teacher.Id.ToString(), Claim(claims, ClaimTypes.NameIdentifier));
         Assert.Equal("novak", Claim(claims, ClaimTypes.Name));
-        Assert.Equal(w.SuperAdmin.Id.ToString(), Claim(claims, SupportClaims.SuperAdminId));
+        Assert.Equal(w.Carrier.Id.ToString(), Claim(claims, SupportClaims.CarrierId));
         Assert.Equal(w.Teacher.Id.ToString(), Claim(claims, SupportClaims.AsUserId));
         Assert.Equal("učitel Jan Novák", Claim(claims, SupportClaims.As));
         Assert.Equal("Učitel", Claim(claims, "roleName"));
@@ -193,7 +194,7 @@ public class SupportAsTests
         NameOnTicket(w.Teacher.Id);
         var second = int.Parse(Claim(await TokenAsync(w, w.Teacher.Id), SupportClaims.SessionId)!);
         await SchoolAllowsAsync(w, SupportAsScope.Admin);
-        using (var db = SuperAdminDb())
+        using (var db = TheSchoolsDb())
         {
             var session = db.SupportSessions.Single(s => s.Id == second);
             Assert.Null(session.EndedAt);
@@ -228,7 +229,7 @@ public class SupportAsTests
 
         // The old token (in the teacher's role) is refused; the page gets a new one.
         var guarded = Http(claims);
-        using var guardDb = SuperAdminDb();
+        using var guardDb = TheSchoolsDb();
         var called = false;
         await new SupportSessionGuardMiddleware(_ => { called = true; return Task.CompletedTask; })
             .InvokeAsync(guarded, guardDb, clock);
@@ -248,7 +249,7 @@ public class SupportAsTests
             new(new ClaimsIdentity([.. UserClaims(user.Id, user.ActiveRoleId), new Claim("schoolId", w.School.Id.ToString())], "Test"));
         var mine = Assert.Single((await SupportPresence.OfAsync(db, Of(w.Teacher), clock.GetUtcNow()))!);
         Assert.True(mine.AsMe);
-        Assert.Equal("superadmin", mine.SuperAdminName);
+        Assert.Equal("Jana Operátorka", mine.OperatorName);
         Assert.Null(mine.TicketTitle);
         var author = Assert.Single((await SupportPresence.OfAsync(db, Of(w.Admin), clock.GetUtcNow()))!);
         Assert.False(author.AsMe);

@@ -31,23 +31,6 @@ export interface School {
   setupCompletedAt: string | null;
 }
 
-export interface CreateSchoolRequest {
-  name: string;
-  slug: string;
-  adminUsername: string;
-  adminPassword: string;
-  izo?: string;
-  redIzo?: string;
-}
-
-export interface UpdateSchoolRequest {
-  name: string;
-  slug: string;
-  /** Empty/omitted clears it. */
-  izo?: string;
-  redIzo?: string;
-}
-
 export interface SetSchoolMatrikaIdsRequest {
   izo: string | null;
   redIzo: string | null;

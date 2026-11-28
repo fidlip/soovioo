@@ -1,36 +1,8 @@
 import {
   currentSchoolSlugFromUrl,
   isPathBasedTenant,
-  isSchoolPage,
   subdomainSlug,
 } from './school-context';
-
-describe('isSchoolPage', () => {
-  const mainDomain = 'soovioo.cloud';
-
-  it("counts the bare main domain's school routes as school pages", () => {
-    expect(isSchoolPage('home', null, 'soovioo.cloud', mainDomain)).toBe(true);
-    expect(isSchoolPage('home', null, 'skola.soovioo.cloud', mainDomain)).toBe(
-      true,
-    );
-  });
-
-  it('leaves the SuperAdmin area out in subdomain mode', () => {
-    expect(isSchoolPage('superadmin', null, 'soovioo.cloud', mainDomain)).toBe(
-      false,
-    );
-    expect(
-      isSchoolPage('superadmin/support', null, 'soovioo.cloud', mainDomain),
-    ).toBe(false);
-  });
-
-  it('needs a school slug in path mode', () => {
-    expect(isSchoolPage('home', 'skola', 'localhost', mainDomain)).toBe(true);
-    expect(isSchoolPage('superadmin', null, 'localhost', mainDomain)).toBe(
-      false,
-    );
-  });
-});
 
 describe('isPathBasedTenant', () => {
   it('treats localhost, bare IPs and LAN machine names as path-based', () => {
@@ -59,7 +31,7 @@ describe('subdomainSlug', () => {
     expect(subdomainSlug('demo.soovioo.cloud', mainDomain)).toBe('demo');
   });
 
-  it('returns null for the bare main domain (no tenant — landing/SuperAdmin)', () => {
+  it('returns null for the bare main domain (no tenant)', () => {
     expect(subdomainSlug('soovioo.cloud', mainDomain)).toBeNull();
   });
 
@@ -93,15 +65,6 @@ describe('currentSchoolSlugFromUrl', () => {
     ).toBe('demo');
   });
 
-  it('has no school in the SuperAdmin area', () => {
-    expect(
-      currentSchoolSlugFromUrl({
-        hostname: 'localhost',
-        pathname: '/superadmin/logs',
-      }),
-    ).toBeNull();
-  });
-
   it('reads the subdomain in production', () => {
     expect(
       currentSchoolSlugFromUrl({
@@ -112,7 +75,7 @@ describe('currentSchoolSlugFromUrl', () => {
     expect(
       currentSchoolSlugFromUrl({
         hostname: 'soovioo.cloud',
-        pathname: '/superadmin',
+        pathname: '/home',
       }),
     ).toBeNull();
   });

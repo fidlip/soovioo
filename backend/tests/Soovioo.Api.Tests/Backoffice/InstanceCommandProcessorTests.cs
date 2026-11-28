@@ -36,9 +36,21 @@ public class InstanceCommandProcessorTests
         new(backoffice, Microsoft.Extensions.Options.Options.Create(new SupportPlanOptions()), cache,
             NullLogger<SupportPlanClient>.Instance);
 
+    private readonly FakeEmailSender email = new();
+
     private InstanceCommandProcessor Processor(AppDbContext db, BackofficeKeys? keys = null) =>
         new(db, backoffice, keys ?? Keys(), Plans(), clock, NullLogger<InstanceCommandProcessor>.Instance,
-            new Soovioo.Api.Demo.DemoSchoolPurger(db, null!));
+            new Soovioo.Api.Demo.DemoSchoolPurger(db, null!),
+            schools: new SchoolCommands(
+                db,
+                AuthTestServices.Invitations(db, email, new AppLinkOptions { PathBasedTenant = true, FrontendBaseUrl = "http://localhost:4200" }, clock),
+                new Soovioo.Api.Notifications.Notifier(db, clock)));
+
+    private static T Result<T>(CommandAnswer answer) => JsonSerializer.Deserialize<T>(answer.Json!, JsonSerializerOptions.Web)!;
+
+    private record Created(int SchoolId, string Slug, int AdminUserId, string Invite);
+
+    private record Invited(int UserId, bool Created, string? Invite);
 
     private BackofficeKeys Keys() => new(new HttpClient(jwks), backoffice, clock, NullLogger<BackofficeKeys>.Instance);
 
@@ -88,6 +100,113 @@ public class InstanceCommandProcessorTests
             await db.SaveChangesAsync();
         }
         return school;
+    }
+
+    [Fact]
+    public async Task CreateSchoolFoundsTheSchoolWithItsAdminWhoGetsAnInvitation()
+    {
+        var answer = await Send(Guid.NewGuid(), SchoolCommands.Create, new
+        {
+            name = "ZŠ Lesní, Praha 4", type = "Secondary", izo = "102345678",
+            admin = new { email = "Reditel@ZsLesni.cz", firstName = "Jana", lastName = "Nováková" },
+        });
+
+        Assert.Equal(StatusCodes.Status200OK, answer.StatusCode);
+        var created = Result<Created>(answer);
+        Assert.Equal("zs-lesni-praha-4", created.Slug);
+        Assert.Equal("Sent", created.Invite);
+        await using var db = Db();
+        var school = await db.Schools.SingleAsync();
+        Assert.Equal((created.SchoolId, "ZŠ Lesní, Praha 4", SchoolType.Secondary, "102345678"), (school.Id, school.Name, school.Type, school.Izo));
+        Assert.Null(school.SetupCompletedAt);
+        var admin = await db.Users.IgnoreQueryFilters().Include(u => u.Person).SingleAsync(u => u.Id == created.AdminUserId);
+        Assert.Equal("reditel@zslesni.cz", admin.Username);
+        Assert.Equal(school.Id, admin.SchoolId);
+        Assert.True(admin.HasBuiltIn(UserRole.Admin));
+        Assert.Equal(("Jana", "Nováková", "reditel@zslesni.cz"), (admin.Person!.FirstName, admin.Person.LastName, admin.Person.Email));
+        Assert.Equal("", admin.PasswordHash);
+        Assert.NotNull(admin.InvitationToken);
+        var sent = Assert.Single(email.Sent);
+        Assert.Equal("reditel@zslesni.cz", sent.To);
+        Assert.Contains($"http://localhost:4200/zs-lesni-praha-4/accept-invite?token={admin.InvitationToken}", sent.HtmlBody);
+    }
+
+    [Fact]
+    public async Task CreateSchoolTakesAFreeSlugAndRefusesATakenOrReservedOne()
+    {
+        await SeedSchool();
+        var admin = new { email = "a@b.cz", lastName = "Admin" };
+
+        Assert.Equal("zs-lesni-2", Result<Created>(await Send(Guid.NewGuid(), SchoolCommands.Create, new { name = "ZŠ Lesní", admin })).Slug);
+        Assert.Equal(StatusCodes.Status422UnprocessableEntity,
+            (await Send(Guid.NewGuid(), SchoolCommands.Create, new { name = "Jiná", slug = "zs-lesni", admin })).StatusCode);
+        foreach (var slug in new[] { "demo", "demo-abc", "test", "superadmin", "Velká", "-a", "a_b" })
+        {
+            Assert.Equal(StatusCodes.Status422UnprocessableEntity,
+                (await Send(Guid.NewGuid(), SchoolCommands.Create, new { name = "Jiná", slug, admin })).StatusCode);
+        }
+        Assert.Equal(StatusCodes.Status422UnprocessableEntity,
+            (await Send(Guid.NewGuid(), SchoolCommands.Create, new { name = "Jiná", admin = new { email = "neni-email", lastName = "X" } })).StatusCode);
+        Assert.Equal("test-skola", Result<Created>(await Send(Guid.NewGuid(), SchoolCommands.Create, new { name = "Test", admin })).Slug);
+        await using var db = Db();
+        Assert.Equal(3, await db.Schools.CountAsync());
+    }
+
+    [Fact]
+    public async Task InviteSchoolAdminMakesTheAccountWithTheEmailAnAdminOrInvitesANewOne()
+    {
+        var school = await SeedSchool();
+        int teacherId;
+        await using (var db = Db())
+        {
+            var teacherRole = db.Role(UserRole.Teacher, school.Id);
+            var teacher = new User { Username = "novak", PasswordHash = "heslo", SchoolId = school.Id, ActiveRole = teacherRole };
+            db.Users.Add(teacher);
+            db.Persons.Add(new Soovioo.Api.People.Person { User = teacher, SchoolId = school.Id, LastName = "Novák", Email = "novak@zslesni.cz" });
+            await db.SaveChangesAsync();
+            teacherId = teacher.Id;
+        }
+
+        var existing = await Send(Guid.NewGuid(), SchoolCommands.InviteAdmin, new { schoolId = school.Id, email = "Novak@zslesni.cz", lastName = "Novák" });
+        var fresh = await Send(Guid.NewGuid(), SchoolCommands.InviteAdmin, new { schoolId = school.Id, email = "nova@zslesni.cz", firstName = "Eva", lastName = "Nová" });
+
+        Assert.Equal(new Invited(teacherId, false, null), Result<Invited>(existing));
+        var invited = Result<Invited>(fresh);
+        Assert.True(invited.Created);
+        Assert.Equal("Sent", invited.Invite);
+        await using var check = Db();
+        var teacherNow = await check.Users.IgnoreQueryFilters().SingleAsync(u => u.Id == teacherId);
+        Assert.True(teacherNow.HasBuiltIn(UserRole.Admin) && teacherNow.HasBuiltIn(UserRole.Teacher));
+        Assert.Equal("heslo", teacherNow.PasswordHash);
+        var notice = await check.Notifications.IgnoreQueryFilters().SingleAsync(n => n.UserId == teacherId);
+        Assert.Equal(Soovioo.Api.Notifications.NotificationType.RolesChanged, notice.Type);
+        Assert.Equal("Nová role: Admin.", notice.Body);
+        Assert.Equal("nova@zslesni.cz", Assert.Single(email.Sent).To);
+    }
+
+    [Fact]
+    public async Task SendPasswordResetMailsTheAccountALinkAndKeepsItsPassword()
+    {
+        var school = await SeedSchool();
+        await using (var db = Db())
+        {
+            var user = new User { Username = "novak", PasswordHash = "heslo", SchoolId = school.Id, ActiveRole = db.Role(UserRole.Teacher, school.Id) };
+            db.Users.Add(user);
+            db.Persons.Add(new Soovioo.Api.People.Person { User = user, SchoolId = school.Id, LastName = "Novák", Email = "novak@zslesni.cz" });
+            await db.SaveChangesAsync();
+        }
+
+        Assert.Equal(StatusCodes.Status200OK,
+            (await Send(Guid.NewGuid(), SchoolCommands.PasswordReset, new { schoolId = school.Id, email = "novak@zslesni.cz" })).StatusCode);
+        Assert.Equal(StatusCodes.Status422UnprocessableEntity,
+            (await Send(Guid.NewGuid(), SchoolCommands.PasswordReset, new { schoolId = school.Id, email = "nikdo@zslesni.cz" })).StatusCode);
+
+        var sent = Assert.Single(email.Sent);
+        Assert.StartsWith("Nové heslo do Soovioo", sent.Subject);
+        await using var check = Db();
+        var after = await check.Users.IgnoreQueryFilters().SingleAsync(u => u.Username == "novak");
+        Assert.Equal("heslo", after.PasswordHash);
+        Assert.Contains(after.InvitationToken!, sent.HtmlBody);
     }
 
     [Fact]

@@ -25,7 +25,7 @@ public class FeedbackController(AppDbContext db, ICurrentSchoolContext currentSc
     [AuditAction("Odeslána zpětná vazba")]
     public async Task<IActionResult> Send(FeedbackRequest request)
     {
-        // A SuperAdmin in support mode isn't the school's user.
+        // The support in support mode isn't the school's user.
         if (User.HasClaim(c => c.Type == SupportClaims.SessionId))
         {
             return Forbid();

@@ -30,24 +30,22 @@ public class AuthController(
         audit.Action = "Neúspěšné přihlášení";
         audit.Description = $"Neúspěšné přihlášení ({request.Username})";
 
-        School? school = null;
-        if (!string.IsNullOrWhiteSpace(request.SchoolSlug))
+        // Every account belongs to a school.
+        var school = string.IsNullOrWhiteSpace(request.SchoolSlug)
+            ? null
+            : await db.Schools.FirstOrDefaultAsync(s => s.Slug == request.SchoolSlug);
+        if (school is null)
         {
-            school = await db.Schools.FirstOrDefaultAsync(s => s.Slug == request.SchoolSlug);
-            if (school is null)
-            {
-                return Unauthorized();
-            }
+            return Unauthorized();
         }
-        audit.SchoolId = school?.Id;
+        audit.SchoolId = school.Id;
 
         // Unauthenticated request: no ambient tenant yet, so the per-school
         // query filter would otherwise hide every row. Scope explicitly by
-        // the resolved school (or null, for a SuperAdmin login with no slug).
-        int? schoolId = school?.Id;
+        // the resolved school.
         var user = await db.Users
             .IgnoreQueryFilters()
-            .FirstOrDefaultAsync(u => u.Username == request.Username && u.SchoolId == schoolId);
+            .FirstOrDefaultAsync(u => u.Username == request.Username && u.SchoolId == school.Id);
         if (user is null)
         {
             return Unauthorized();
@@ -194,9 +192,8 @@ public class AuthController(
     }
 
     /// <summary>The refresh token the request presents, null when none. A web
-    /// page sends its school's slug (none in the SuperAdmin area); a cookie
-    /// is <c>ForThisPage</c> only when it's that school's account's or the
-    /// SuperAdmin's.</summary>
+    /// page sends its school's slug; a cookie is <c>ForThisPage</c> only when
+    /// it's that school's account's.</summary>
     private async Task<PresentedToken?> PresentedTokenAsync(RefreshRequest? request)
     {
         int? schoolId = null;
@@ -222,7 +219,7 @@ public class AuthController(
             return new PresentedToken(token, null, ForThisPage: true);
         }
         var owner = await refreshTokens.FindUserAsync(token);
-        var forThisPage = owner is null || owner.IsSuperAdmin || owner.SchoolId == schoolId;
+        var forThisPage = owner is null || owner.SchoolId == schoolId;
         return new PresentedToken(token, cookie, forThisPage);
     }
 

@@ -2,14 +2,12 @@
 export interface AuditLogEntry {
   id: number;
   at: string;
-  schoolId: number | null;
-  schoolName: string | null;
   userId: number | null;
   /** For a failed login the username that was tried. */
   username: string | null;
   userDisplayName: string | null;
   role: string | null;
-  /** Made in support mode by this SuperAdmin. */
+  /** Made in support mode by this operator. */
   supportBy: string | null;
   /** …as one of the school's users ("učitel Jan Novák"); `role` is theirs. */
   asUserName?: string | null;
@@ -35,12 +33,10 @@ export interface AuditLogOption {
 export interface AuditLogFilterOptions {
   areas: string[];
   users: AuditLogOption[];
-  /** Only with a school (always for a school admin). */
   classes: AuditLogOption[];
 }
 
 export interface AuditLogQuery {
-  schoolId?: number | null;
   schoolClassId?: number | null;
   userId?: number | null;
   area?: string | null;

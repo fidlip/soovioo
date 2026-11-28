@@ -1,5 +1,6 @@
 import { APIRequestContext, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
+import { createSchool } from './schools';
 
 // A wrong password (401 at login) and a code that means nothing (400).
 test.use({ allowedConsoleMessages: [/status of 40[01]/] });
@@ -23,11 +24,6 @@ async function login(page: Page, slug: string, password: string) {
 async function twoSchools(request: APIRequestContext, page: Page, tag: string) {
   await page.goto('/skola/login');
   const api = apiUrl(page);
-  const superAdmin = await (
-    await request.post(`${api}/auth/login`, {
-      data: { username: 'superadmin', password: 'superadmin123' },
-    })
-  ).json();
   const stamp = Date.now();
   const schools = [`${tag}-a-${stamp}`, `${tag}-b-${stamp}`].map((slug) => ({
     slug,
@@ -35,16 +31,7 @@ async function twoSchools(request: APIRequestContext, page: Page, tag: string) {
     password: `${slug}-heslo`,
   }));
   for (const school of schools) {
-    const created = await request.post(`${api}/schools`, {
-      headers: { Authorization: `Bearer ${superAdmin.token}` },
-      data: {
-        name: school.name,
-        slug: school.slug,
-        adminUsername: 'spravce',
-        adminPassword: school.password,
-      },
-    });
-    expect(created.ok()).toBe(true);
+    createSchool(school);
     await setUpSchool(request, api, school);
   }
   return schools;

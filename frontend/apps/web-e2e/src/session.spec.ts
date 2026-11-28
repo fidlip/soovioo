@@ -75,26 +75,6 @@ test('after logout a reload stays logged out', async ({ page }) => {
   await expect(page).toHaveURL(/\/skola\/login$/);
 });
 
-test('a SuperAdmin login in another tab leaves the school’s tab its own session', async ({
-  page,
-}) => {
-  await login(page, false);
-  const other = await page.context().newPage();
-  await other.goto('/superadmin/login');
-  await other.locator('#username').fill('superadmin');
-  await other.locator('#password').fill('superadmin123');
-  await other.getByRole('button', { name: 'Přihlásit se' }).click();
-  await expect(other).toHaveURL(/\/superadmin$/);
-
-  await page.reload();
-
-  await expect(page).toHaveURL(/\/skola\/home$/);
-  await expect(
-    page.getByRole('link', { name: 'Administrace', exact: true }),
-  ).toBeVisible();
-  await other.close();
-});
-
 test('another account’s login in the same school is announced, not switched to silently', async ({
   page,
 }) => {

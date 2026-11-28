@@ -25,11 +25,7 @@ export class SessionActionsService {
       // the tab the backoffice opened is done.
       isSupportTab()
         ? this.closeSupportTab()
-        : this.router.navigate(
-            this.router.url.startsWith('/superadmin')
-              ? ['/superadmin/login']
-              : this.schoolContext.link('login'),
-          ),
+        : this.router.navigate(this.schoolContext.link('login')),
     );
   }
 
@@ -67,10 +63,7 @@ export class SessionActionsService {
       this.leaveSupport();
       return;
     }
-    const wasSuperAdmin = this.authApi.isSuperAdmin();
     this.authApi.logout();
-    this.router.navigate(
-      wasSuperAdmin ? ['/superadmin/login'] : this.schoolContext.link('login'),
-    );
+    this.router.navigate(this.schoolContext.link('login'));
   }
 }

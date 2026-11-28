@@ -7,8 +7,6 @@ public class User
     public int Id { get; set; }
     public required string Username { get; set; }
     public required string PasswordHash { get; set; }
-    /// <summary>Manages schools themselves — no school, no <see cref="Roles"/>.</summary>
-    public bool IsSuperAdmin { get; set; }
 
     private Role? activeRole;
 
@@ -16,7 +14,7 @@ public class User
     /// (<see cref="PermissionAccess"/> checks its permissions). Always one of
     /// <see cref="Roles"/> (setting it adds it there). Persisted, so the last
     /// choice made in the role switcher survives a new login. Null only for
-    /// SuperAdmin.</summary>
+    /// the <see cref="Support.SupportCarrier"/>.</summary>
     public Role? ActiveRole
     {
         get => activeRole;
@@ -41,12 +39,12 @@ public class User
 
     public bool HasBuiltIn(UserRole builtIn) => Roles.Any(r => r.BuiltIn == builtIn);
 
-    /// <summary>Null only for SuperAdmin — every other role belongs to one School.</summary>
+    /// <summary>Null only for the <see cref="Support.SupportCarrier"/> — every account belongs to one School.</summary>
     public int? SchoolId { get; set; }
     public School? School { get; set; }
 
     /// <summary>Name and contacts of the human behind the account (null only
-    /// for SuperAdmin) — see <see cref="People.Person"/>.</summary>
+    /// for the <see cref="Support.SupportCarrier"/>) — see <see cref="People.Person"/>.</summary>
     public People.Person? Person { get; set; }
 
     /// <summary>Secret used to authenticate the unauthenticated ICS feed

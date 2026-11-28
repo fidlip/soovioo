@@ -17,7 +17,7 @@ public class SchoolSetupTests
         var options = new DbContextOptionsBuilder<AppDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString())
             .Options;
-        using (var setup = new AppDbContext(options, new FakeCurrentSchoolContext(null, isSuperAdmin: true)))
+        using (var setup = new AppDbContext(options, new FakeCurrentSchoolContext(null)))
         {
             var created = new School { Name = "ZŠ Nová", Slug = "nova" };
             RoleSeeder.AddMissing(created);

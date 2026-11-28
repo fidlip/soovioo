@@ -17,7 +17,6 @@ export * from './lib/evidence/students-api.service';
 export * from './lib/evidence/subjects-api.service';
 export * from './lib/evidence/classrooms-api.service';
 export * from './lib/evidence/school-classes-api.service';
-export * from './lib/evidence/schools-api.service';
 export * from './lib/evidence/public-schools-api.service';
 export * from './lib/demo/demo-api.service';
 export * from './lib/feedback/feedback-api.service';

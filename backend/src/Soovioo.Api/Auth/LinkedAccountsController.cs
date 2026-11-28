@@ -205,7 +205,7 @@ public class LinkedAccountsController(
     /// <summary>Why this account can't link with anything; null when it can.</summary>
     private static string? RefusalFor(User? me)
     {
-        if (me?.School is null || me.IsSuperAdmin || me.School.IsDemo)
+        if (me?.School is null || me.School.IsDemo)
         {
             return "Tento účet propojit nejde.";
         }

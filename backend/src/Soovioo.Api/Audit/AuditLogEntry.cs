@@ -12,8 +12,8 @@ public class AuditLogEntry
     public long Id { get; set; }
     public DateTimeOffset At { get; set; } = DateTimeOffset.UtcNow;
 
-    /// <summary>Null for the SuperAdmin area and anonymous requests that
-    /// named no school.</summary>
+    /// <summary>Null for anonymous requests that named no school and
+    /// <see cref="CrossSchoolAuditAttribute"/> endpoints.</summary>
     public int? SchoolId { get; set; }
 
     public int? UserId { get; set; }
@@ -26,7 +26,7 @@ public class AuditLogEntry
     public string? Role { get; set; }
 
     /// <summary>Set when made in support mode — <see cref="UserId"/> is then
-    /// the SuperAdmin.</summary>
+    /// the <see cref="Support.SupportCarrier"/>, <see cref="SupportBy"/> the operator.</summary>
     public int? SupportSessionId { get; set; }
     public string? SupportBy { get; set; }
 

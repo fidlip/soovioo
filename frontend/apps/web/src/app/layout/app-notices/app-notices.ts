@@ -33,8 +33,8 @@ import { SupportLeaveDialog } from '../support-leave-dialog/support-leave-dialog
 import { checkOnNavigation } from '../check-on-navigation';
 
 /** Strips on top of every page: a newer version of the app was deployed,
- * this tab's session changed elsewhere, a
- * SuperAdmin is here in support mode — or in the user's account, or as
+ * this tab's session changed elsewhere, the
+ * support is here in support mode — or in the user's account, or as
  * someone for the user's ticket ("Vstoupit jako…") — or the school has no
  * school year for today. A new school's admin first goes through
  * "Nastavení školy", the year's wizard comes after it. */
@@ -72,8 +72,8 @@ export class AppNotices {
   protected readonly setupPending = signal<School | null | undefined>(
     undefined,
   );
-  /** Who is signed in, as of the last navigation: a school's account (not
-   * a SuperAdmin outside support mode) and whether it may found a year. */
+  /** Who is signed in, as of the last navigation: a school's account, and
+   * whether it may found a year. */
   private readonly inSchool = signal(false);
   protected readonly canFound = signal(false);
   private session = '';

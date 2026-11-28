@@ -22,8 +22,13 @@ export const schoolExistsGuard: CanActivateChildFn = (
     ? route.paramMap.get('schoolSlug')
     : subdomainSlug(window.location.hostname);
   if (!slug) {
-    // Bare main domain — no school to check.
-    return true;
+    // Bare main domain: no school there.
+    return new RedirectCommand(
+      router.createUrlTree(['/', 'school-not-found']),
+      {
+        skipLocationChange: true,
+      },
+    );
   }
   return inject(SchoolLookupService)
     .lookup(slug)

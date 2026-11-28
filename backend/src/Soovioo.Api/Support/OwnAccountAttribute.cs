@@ -6,7 +6,7 @@ namespace Soovioo.Api.Support;
 
 /// <summary>Marks an endpoint about the caller's own account (profile,
 /// password, calendar feed, notification settings, linked accounts…).
-/// Support mode has no such account — its token carries the SuperAdmin's
+/// Support mode has no such account — its token carries the support carrier's
 /// id inside the visited school, or the user's they entered as, whose
 /// account it isn't theirs to manage — so <see cref="SupportModeScopeFilter"/>
 /// refuses it there.</summary>

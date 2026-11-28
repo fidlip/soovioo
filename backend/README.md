@@ -106,10 +106,25 @@ Backoffice posílá příkazy na interní port (`Backoffice:InternalPort`, v Doc
 nepublikovaný): `POST /internal/v1/commands/{id}` s JWT podepsaným jeho klíčem pro příkazy
 (`aud` = id instance, `command_id` = id příkazu), ověřeným veřejnými klíči z
 `.well-known/jwks.json` backoffice. Příkaz se stejným id se provede jednou (`ProcessedCommands`)
-a dostane stejnou odpověď. Příkazy: `UpdateSchool` (název, IZO, RED_IZO), `DeleteSchool`
-(jako mazání školy v aplikaci: demo celé, jinak jen bez uživatelů), `SchoolPlanChanged`
-(zapomene uložený plán školy). Neznámý příkaz nebo neplatný obsah = `422`, backoffice ho
-neopakuje.
+a dostane stejnou odpověď. Příkazy:
+
+- `CreateSchool` (`name`, `type`, `slug`, `izo`, `redIzo`, `admin: { email, firstName, lastName }`):
+  založí školu a jejího admina bez hesla s pozvánkou e-mailem (uživatelské jméno = e-mail).
+  Bez `slug` se adresa odvodí z názvu (`ZŠ Lesní` → `zs-lesni`, obsazená → `zs-lesni-2`);
+  vyhrazené adresy (`demo…`, `test`, `superadmin`, `www`, …, viz `SchoolSlugs`) se odmítnou.
+  Odpověď `{ schoolId, slug, adminUserId, invite }`.
+- `InviteSchoolAdmin` (`schoolId`, `email`, `firstName`, `lastName`): účet školy s tímto
+  e-mailem dostane roli Admin (heslo zůstává, přijde mu notifikace o změně rolí), jinak vznikne
+  nový admin s pozvánkou. Odpověď `{ userId, created, invite }`.
+- `SendPasswordReset` (`schoolId`, `email`): účtu s tímto e-mailem přijde odkaz k nastavení
+  nového hesla; staré platí, dokud ho nepoužije.
+- `UpdateSchool` (název, IZO, RED_IZO), `DeleteSchool` (demo celé, jinak jen bez uživatelů),
+  `SchoolPlanChanged` (zapomene uložený plán školy).
+
+Vstup podpory (bez uživatele školy) běží na technickém účtu `podpora` bez školy, role a hesla
+(`SupportCarrier`); přihlásit se jím nejde.
+
+Neznámý příkaz nebo neplatný obsah = `422`, backoffice ho neopakuje.
 
 Lokálně instance napojená není, dokud se `Backoffice:*` nevyplní.
 
