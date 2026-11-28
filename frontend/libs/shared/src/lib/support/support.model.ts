@@ -7,41 +7,7 @@ import {
 } from '@fidlip/soovioo-ui';
 import { RoleRef } from '../auth/role.model';
 
-/** A SuperAdmin account — an ordinary user without a school, with the same
- * name/contact fields (Person) as everyone else. */
-export interface SuperAdmin {
-  id: number;
-  username: string;
-  firstName: string;
-  lastName: string;
-  /** Display name ("Jana Nová", or the username). */
-  name: string;
-  phone: string | null;
-  email: string | null;
-  /** The seeded "superadmin" account — can't be deleted or renamed. */
-  builtIn: boolean;
-}
-
-export interface CreateSuperAdminRequest {
-  username: string;
-  password: string;
-  firstName?: string;
-  lastName?: string;
-  phone?: string;
-  email?: string;
-}
-
-/** `password` empty/omitted = keep the current one. */
-export interface UpdateSuperAdminRequest {
-  username: string;
-  password?: string;
-  firstName?: string;
-  lastName?: string;
-  phone?: string;
-  email?: string;
-}
-
-/** When a SuperAdmin may enter the school — the school's choice. Entering
+/** When the support may enter the school — the school's choice. Entering
  * is always for a ticket, by whoever takes care of it. */
 export type SupportAccess = 'Always' | 'Approval' | 'Never';
 
@@ -76,12 +42,12 @@ export interface SupportAsUser {
   roles: RoleRef[];
 }
 
-/** SuperAdmins in the school as someone (support mode, "Vstoupit jako…"):
+/** The support in the school as someone (support mode, "Vstoupit jako…"):
  * as the caller (`asMe`), or as someone else for the caller's ticket. */
 export interface SupportPresence {
   sessionId: number;
   asMe: boolean;
-  superAdminName: string;
+  operatorName: string;
   /** "učitel Jan Novák". */
   as: string;
   startedAt: string;

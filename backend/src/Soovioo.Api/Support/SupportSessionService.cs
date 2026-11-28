@@ -13,8 +13,8 @@ namespace Soovioo.Api.Support;
 /// support's signed entry (<see cref="SupportKeys.EnterAsync"/>) for a support
 /// access token plus a <c>soovioo_support</c> cookie, which
 /// <see cref="AuthController.Refresh"/> honours for that school only — so a
-/// reload stays in support mode and the SuperAdmin's own session
-/// (<c>soovioo_refresh</c>) is never touched.</summary>
+/// reload stays in support mode and a session of the school's own on that
+/// browser (<c>soovioo_refresh</c>) is never touched.</summary>
 public class SupportSessionService(
     AppDbContext db, JwtTokenFactory tokens, IOptions<AuthCookieOptions> cookieOptions, TimeProvider clock)
 {
@@ -40,16 +40,17 @@ public class SupportSessionService(
         // Anonymous request — the audit log learns whose entry it is here.
         var audit = AuditContext.Of(http);
         audit.SchoolId = session.SchoolId;
-        audit.UserId = session.SuperAdminUserId;
+        audit.UserId = session.CarrierUserId;
         audit.SupportSessionId = session.Id;
-        audit.SupportBy = session.SuperAdminUsername;
+        audit.SupportBy = session.OperatorName;
 
         var secret = NewSecret();
         session.RefreshSecretHash = Hash(secret);
         await db.SaveChangesAsync();
         http.Response.Cookies.Append(CookieName, secret, CookieOptionsFor(session.ExpiresAt));
         await db.Entry(session).Reference(s => s.School).LoadAsync();
-        await db.Entry(session).Reference(s => s.SuperAdminUser).LoadAsync();
+        // Not in any school: the reference's load would go through the users' school filter.
+        session.CarrierUser ??= await db.Users.IgnoreQueryFilters().FirstAsync(u => u.Id == session.CarrierUserId);
         return await RespondAsync(session);
     }
 
@@ -69,9 +70,9 @@ public class SupportSessionService(
         var hash = Hash(secret);
         var now = clock.GetUtcNow();
         var session = await db.SupportSessions.IgnoreQueryFilters()
-            .Include(s => s.School).Include(s => s.SuperAdminUser)
+            .Include(s => s.School).Include(s => s.CarrierUser)
             .FirstOrDefaultAsync(s => s.RefreshSecretHash == hash);
-        return session is { EndedAt: null, SuperAdminUser: not null, School: not null }
+        return session is { EndedAt: null, CarrierUser: not null, School: not null }
                && session.ExpiresAt > now && session.School.Slug == schoolSlug
                && (sessionId is null || session.Id == sessionId)
             ? await RespondAsync(session)
@@ -91,7 +92,7 @@ public class SupportSessionService(
     public async Task<LoginResponse?> TokenAsync(int sessionId)
     {
         var session = await db.SupportSessions.IgnoreQueryFilters()
-            .Include(s => s.School).Include(s => s.SuperAdminUser)
+            .Include(s => s.School).Include(s => s.CarrierUser)
             .FirstAsync(s => s.Id == sessionId);
         return await RespondAsync(session);
     }
@@ -141,7 +142,7 @@ public class SupportSessionService(
     {
         var user = await db.Users.IgnoreQueryFilters()
             .Include(u => u.Person).Include(u => u.Roles)
-            .FirstOrDefaultAsync(u => u.Id == userId && u.SchoolId == session.SchoolId && !u.IsSuperAdmin
+            .FirstOrDefaultAsync(u => u.Id == userId && u.SchoolId == session.SchoolId
                                       && u.DeactivatedAt == null && u.ErasedAt == null);
         if (user is null)
         {
@@ -166,9 +167,9 @@ public class SupportSessionService(
             if (user is not null && roles.FirstOrDefault(r => r.Id == session.AsRoleId) is { } role)
             {
                 var (asToken, _) = tokens.CreateSupportToken(
-                    session.SuperAdminUser!, session.School!, role,
+                    session.CarrierUser!, session.School!, role,
                     await PermissionAccess.EffectivePermissionsAsync(db, role.Id), session.Id, session.ExpiresAt,
-                    user, roles, session.AsName, session.SuperAdminUsername);
+                    user, roles, session.AsName, session.OperatorName);
                 return new LoginResponse(
                     asToken, user.Username, role.Kind.ToString(), session.School!.Name, session.School.Slug);
             }
@@ -186,11 +187,11 @@ public class SupportSessionService(
         var adminRole = await db.Roles.IgnoreQueryFilters()
             .FirstAsync(r => r.SchoolId == session.SchoolId && r.BuiltIn == UserRole.Admin);
         var (token, _) = tokens.CreateSupportToken(
-            session.SuperAdminUser!, session.School!, adminRole,
+            session.CarrierUser!, session.School!, adminRole,
             await PermissionAccess.EffectivePermissionsAsync(db, adminRole.Id), session.Id, session.ExpiresAt,
-            byName: session.SuperAdminUsername);
+            byName: session.OperatorName);
         return new LoginResponse(
-            token, session.SuperAdminUser!.Username, nameof(RoleKind.Staff), session.School!.Name, session.School.Slug);
+            token, session.CarrierUser!.Username, nameof(RoleKind.Staff), session.School!.Name, session.School.Slug);
     }
 
     private CookieOptions CookieOptionsFor(DateTimeOffset? expires) => new()

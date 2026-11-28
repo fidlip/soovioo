@@ -175,7 +175,7 @@ public class SupportKeys(
         var ended = await query.ToListAsync();
         foreach (var session in ended)
         {
-            End(session, now, session.SuperAdminUsername, "Podpora vstup ukončila z backoffice.");
+            End(session, now, session.OperatorName, "Podpora vstup ukončila z backoffice.");
         }
         await db.SaveChangesAsync();
         return CommandAnswer.Ok(new { ended = ended.Count });
@@ -348,16 +348,15 @@ public class SupportKeys(
         {
             return null;
         }
-        var carrier = await db.Users.IgnoreQueryFilters()
-            .FirstOrDefaultAsync(u => u.IsSuperAdmin && u.SchoolId == null && u.Username == SupportController.BuiltInUsername);
+        var carrier = await SupportCarrier.FindAsync(db);
         if (carrier is null)
         {
             return null;
         }
         var session = new SupportSession
         {
-            SuperAdminUserId = carrier.Id,
-            SuperAdminUsername = key.OperatorName,
+            CarrierUserId = carrier.Id,
+            OperatorName = key.OperatorName,
             OperatorId = key.OperatorId,
             AccessKeyId = key.Id,
             SchoolId = school.Id,

@@ -36,7 +36,6 @@ builder.Services.AddControllers(options =>
         // Validation error keys follow the JSON names (camelCase) the client
         // sends, so the web app can map them back onto its form fields.
         options.ModelMetadataDetailsProviders.Add(new Microsoft.AspNetCore.Mvc.ModelBinding.Metadata.SystemTextJsonValidationMetadataProvider());
-        options.Filters.Add<SuperAdminScopeFilter>();
         options.Filters.Add<Soovioo.Api.Support.SupportModeScopeFilter>();
     })
     .AddJsonOptions(options =>
@@ -86,6 +85,8 @@ builder.Services.AddSingleton(services => new Soovioo.Api.Backoffice.BackofficeK
 builder.Services.AddScoped<Soovioo.Api.Backoffice.InstanceStateReporter>();
 builder.Services.AddScoped<Soovioo.Api.Backoffice.OutboxJob>();
 builder.Services.AddScoped<Soovioo.Api.Backoffice.InstanceCommandProcessor>();
+builder.Services.AddScoped<Soovioo.Api.Backoffice.SchoolCommands>();
+builder.Services.AddScoped<UserInvitations>();
 builder.Services.AddSingleton<Soovioo.Api.Backoffice.SchoolChangesReport>();
 builder.Services.AddScoped<Soovioo.Api.Demo.DemoDataGenerator>();
 builder.Services.AddScoped<Soovioo.Api.Demo.DemoSchoolPurger>();
@@ -228,6 +229,7 @@ using (var scope = app.Services.CreateScope())
     db.Database.Migrate();
     RoleSeeder.Ensure(db);
     SeedUsers(db, app.Configuration.GetSection("Seed").Get<SeedOptions>() ?? new SeedOptions());
+    Soovioo.Api.Support.SupportCarrier.EnsureAsync(db).GetAwaiter().GetResult();
     BackfillDemoTimetableTeacher(db);
     BackfillDemoClassTeacher(db);
     BackfillDemoPersonNames(db);
@@ -308,7 +310,14 @@ app.MapHub<Soovioo.Api.Live.LiveHub>(Soovioo.Api.Live.LiveHub.Path)
 app.MapHangfireDashboard();
 Soovioo.Api.Backoffice.InternalApi.MapInternalApi(app);
 
+// The command line instead of the server, after the database is up to date.
+if (Soovioo.Api.Backoffice.SchoolCli.IsCommand(args))
+{
+    return await Soovioo.Api.Backoffice.SchoolCli.RunAsync(app.Services, args);
+}
+
 app.Run();
+return 0;
 
 static HttpClient BackofficeHttp() =>
     new(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5) }) { Timeout = TimeSpan.FromSeconds(10) };
@@ -316,9 +325,9 @@ static HttpClient BackofficeHttp() =>
 static void SeedUsers(AppDbContext db, SeedOptions seed)
 {
     // IgnoreQueryFilters: this runs with no authenticated caller, so the
-    // per-school filter would otherwise only ever see SuperAdmin rows and
-    // re-seed demo users on every startup.
-    if (db.Users.IgnoreQueryFilters().Any())
+    // per-school filter would otherwise see no rows and re-seed demo users
+    // on every startup.
+    if (db.Users.IgnoreQueryFilters().Any(u => u.SchoolId != null))
     {
         return;
     }
@@ -326,35 +335,17 @@ static void SeedUsers(AppDbContext db, SeedOptions seed)
     const int demoSchoolId = 1;
     var hasher = new PasswordHasher<User>();
 
-    // A real deployment gets only the built-in SuperAdmin, with a password
-    // from the environment (changed on first login) — never the demo
-    // accounts with their well-known "<username>123" passwords.
+    // A real deployment starts without users: the backoffice founds its
+    // schools with their admins (CreateSchool). Never the demo accounts with
+    // their well-known "<username>123" passwords.
     if (!seed.DemoAccounts)
     {
-        if (string.IsNullOrWhiteSpace(seed.SuperAdminPassword) || seed.SuperAdminPassword.Length < 8)
-        {
-            throw new InvalidOperationException(
-                "Empty database and Seed:DemoAccounts is off: set Seed__SuperAdminPassword (8+ chars) " +
-                "for the built-in superadmin account's first login.");
-        }
-        var superAdmin = new User
-        {
-            Username = Soovioo.Api.Support.SupportController.BuiltInUsername,
-            PasswordHash = "",
-            IsSuperAdmin = true,
-            SchoolId = null,
-            MustChangePassword = true,
-        };
-        superAdmin.PasswordHash = hasher.HashPassword(superAdmin, seed.SuperAdminPassword);
-        db.Users.Add(superAdmin);
-        db.SaveChanges();
         return;
     }
     var roles = db.Roles.IgnoreQueryFilters().Where(r => r.SchoolId == demoSchoolId && r.BuiltIn != null)
         .ToDictionary(r => r.BuiltIn!.Value);
     var demoUsers = new[]
     {
-        new User { Username = Soovioo.Api.Support.SupportController.BuiltInUsername, PasswordHash = "", IsSuperAdmin = true, SchoolId = null },
         new User { Username = "admin", PasswordHash = "", ActiveRole = roles[UserRole.Admin], SchoolId = demoSchoolId },
         new User { Username = "ucitel", PasswordHash = "", ActiveRole = roles[UserRole.Teacher], SchoolId = demoSchoolId },
         new User { Username = "rodic", PasswordHash = "", ActiveRole = roles[UserRole.Parent], SchoolId = demoSchoolId },
@@ -577,9 +568,8 @@ static void BackfillDemoStudentReferenceCodes(AppDbContext db)
     db.SaveChanges();
 }
 
-// Every account has a Person (name, contacts) — accounts created by code
-// paths that didn't make one (early SuperAdmin creation) get one named
-// after the username.
+// Every school's account has a Person (name, contacts) — accounts created
+// by code paths that didn't make one get one named after the username.
 static void BackfillMissingPersons(AppDbContext db)
 {
     var users = db.Users.IgnoreQueryFilters()
@@ -706,11 +696,7 @@ static List<string[]> ReadCsvDataRows(string path)
 /// <c>SeedUsers</c> creates on an empty database.</summary>
 class SeedOptions
 {
-    /// <summary>Demo accounts admin/ucitel/rodic/zak/superadmin with
+    /// <summary>Demo accounts admin/ucitel/rodic/zak with
     /// "&lt;username&gt;123" passwords. On only in appsettings.Development.json.</summary>
     public bool DemoAccounts { get; set; }
-
-    /// <summary>First password of the built-in superadmin when
-    /// <see cref="DemoAccounts"/> is off (Seed__SuperAdminPassword env var).</summary>
-    public string? SuperAdminPassword { get; set; }
 }

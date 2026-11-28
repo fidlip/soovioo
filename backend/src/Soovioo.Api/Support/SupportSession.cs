@@ -3,19 +3,20 @@ using Soovioo.Api.Evidence;
 
 namespace Soovioo.Api.Support;
 
-/// <summary>A SuperAdmin entering a school in support mode ("Vstoupit do
-/// školy") — who, where and when. What was changed meanwhile is in the
-/// audit log (<see cref="Audit.AuditLogEntry.SupportSessionId"/>). Not tenant-scoped: only SuperAdmins
-/// ever read it.</summary>
+/// <summary>The backoffice's operator in a school in support mode, entered
+/// with the key the school approved — who, where and when. What was changed
+/// meanwhile is in the audit log (<see cref="Audit.AuditLogEntry.SupportSessionId"/>).</summary>
 public class SupportSession
 {
     public int Id { get; set; }
 
-    public int? SuperAdminUserId { get; set; }
-    public User? SuperAdminUser { get; set; }
+    /// <summary>The <see cref="SupportCarrier"/> — the token's user while
+    /// the support is in as the school's admin.</summary>
+    public int? CarrierUserId { get; set; }
+    public User? CarrierUser { get; set; }
 
     /// <summary>Who is inside: the operator's name from the key's request (snapshot).</summary>
-    public required string SuperAdminUsername { get; set; }
+    public required string OperatorName { get; set; }
 
     public int SchoolId { get; set; }
     public School? School { get; set; }
@@ -37,7 +38,7 @@ public class SupportSession
 
     /// <summary>Entered as one of the school's users ("Vstoupit jako…"),
     /// in one of their roles — null = as the school's admin. Changes when
-    /// the SuperAdmin switches within the session.</summary>
+    /// the support switches within the session.</summary>
     public int? AsUserId { get; set; }
     public int? AsRoleId { get; set; }
 
@@ -52,7 +53,7 @@ public class SupportSession
     /// <summary>The key the school approved that it was entered with.</summary>
     public int? AccessKeyId { get; set; }
 
-    /// <summary>The backoffice's operator inside (their name is <see cref="SuperAdminUsername"/>).</summary>
+    /// <summary>The backoffice's operator inside (their name is <see cref="OperatorName"/>).</summary>
     public int? OperatorId { get; set; }
 
     /// <summary>SHA-256 of the secret in the <c>soovioo_support</c> cookie set
@@ -71,14 +72,14 @@ public class SupportSession
     /// <summary>Set by "Opustit"; null = left by letting the token expire.</summary>
     public DateTimeOffset? EndedAt { get; set; }
 
-    /// <summary>Ended by someone else (the school, another SuperAdmin) — who.
-    /// The SuperAdmin inside learns it with <see cref="EndReason"/>
+    /// <summary>Ended by someone else (the school, the backoffice) — who.
+    /// The support inside learns it with <see cref="EndReason"/>
     /// (<see cref="SupportSessionGuardMiddleware"/>).</summary>
     public string? EndedBy { get; set; }
 
     /// <summary>Markdown.</summary>
     public string? EndReason { get; set; }
 
-    /// <summary>What was done — the SuperAdmin may write it on "Opustit".</summary>
+    /// <summary>What was done — the support may write it on "Opustit".</summary>
     public string? Result { get; set; }
 }

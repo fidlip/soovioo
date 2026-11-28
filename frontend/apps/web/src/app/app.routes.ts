@@ -59,7 +59,7 @@ const schoolRoutes: Route[] = [
       ),
     data: { hideHeader: true },
   },
-  // SuperAdmin "Vstoupit do školy" — no guard: it's what logs in.
+  // The support's entry from the backoffice — no guard: it's what logs in.
   {
     path: 'support/enter',
     loadComponent: () =>
@@ -164,14 +164,9 @@ const schoolRoutes: Route[] = [
   },
 ];
 
-// SuperAdmin isn't tied to any school, so it lives outside the `:schoolSlug`
-// tree entirely: in prod that's the bare main domain (no subdomain), in dev
-// there's no equivalent, so it gets its own reserved path. Must come before
-// the `:schoolSlug` wildcard below — Angular matches routes in array order,
-// and `:schoolSlug` would otherwise swallow "superadmin" as a literal slug.
-const superAdminRoutes: Route[] = [
-  // Not a SuperAdmin page, but outside the school tree for the same reason:
-  // schoolExistsGuard shows it, and in dev `:schoolSlug` would take it.
+// Outside the school tree: schoolExistsGuard shows it, and in path mode
+// `:schoolSlug` would take it — so it comes before that wildcard.
+const outsideSchoolRoutes: Route[] = [
   {
     path: 'school-not-found',
     loadComponent: () =>
@@ -180,44 +175,10 @@ const superAdminRoutes: Route[] = [
       ),
     data: { hideHeader: true },
   },
-  {
-    path: 'superadmin/login',
-    component: LoginPage,
-    data: { hideHeader: true },
-  },
-  {
-    path: 'superadmin',
-    loadComponent: () =>
-      import('./super-admin-page/super-admin-page').then(
-        (m) => m.SuperAdminPage,
-      ),
-    canActivate: [authGuard],
-  },
-  {
-    path: 'superadmin/superadmins',
-    loadComponent: () =>
-      import('./super-admins-page/super-admins-page').then(
-        (m) => m.SuperAdminsPage,
-      ),
-    canActivate: [authGuard],
-  },
-  {
-    path: 'superadmin/logs',
-    loadComponent: () =>
-      import('./logs-page/logs-page').then((m) => m.LogsPage),
-    canActivate: [authGuard],
-  },
-  {
-    path: 'superadmin/settings',
-    loadComponent: () =>
-      import('./settings-page/settings-page').then((m) => m.SettingsPage),
-    canActivate: [authGuard],
-  },
 ];
 
 // "Vyzkoušet" — demo.<mainDomain> in production (the whole host is this
-// one page), `/demo` in path mode, outside the school tree like the
-// SuperAdmin area.
+// one page), `/demo` in path mode, outside the school tree.
 const demoEntryRoute: Route = {
   path: DEMO_ENTRY_SLUG,
   loadComponent: () =>
@@ -235,7 +196,7 @@ export const appRoutes: Route[] = isDemoEntryHost()
     ]
   : isPathBasedTenant()
     ? [
-        ...superAdminRoutes,
+        ...outsideSchoolRoutes,
         demoEntryRoute,
         { path: '', pathMatch: 'full', redirectTo: `/${DEFAULT_DEV_SLUG}` },
         {
@@ -245,7 +206,7 @@ export const appRoutes: Route[] = isDemoEntryHost()
         },
       ]
     : [
-        ...superAdminRoutes,
+        ...outsideSchoolRoutes,
         {
           path: '',
           canActivateChild: [schoolExistsGuard],

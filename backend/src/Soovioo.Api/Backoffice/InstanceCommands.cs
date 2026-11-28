@@ -44,7 +44,8 @@ public class InstanceCommandProcessor(
     ILogger<InstanceCommandProcessor> logger,
     Demo.DemoSchoolPurger? demoPurger = null,
     Support.SupportTicketChanges? ticketChanges = null,
-    Support.SupportKeys? supportKeys = null)
+    Support.SupportKeys? supportKeys = null,
+    SchoolCommands? schools = null)
 {
     public const string Issuer = "soovioo-backoffice";
     public const string CommandIdClaim = "command_id";
@@ -115,6 +116,9 @@ public class InstanceCommandProcessor(
 
     private Task<CommandAnswer> CarryOutAsync(string type, JsonElement payload) => type switch
     {
+        SchoolCommands.Create when schools is not null => schools.CreateAsync(payload),
+        SchoolCommands.InviteAdmin when schools is not null => schools.InviteAdminAsync(payload),
+        SchoolCommands.PasswordReset when schools is not null => schools.SendPasswordResetAsync(payload),
         "UpdateSchool" => UpdateSchoolAsync(payload),
         "DeleteSchool" => DeleteSchoolAsync(payload),
         "SchoolPlanChanged" => Task.FromResult(SchoolPlanChanged(payload)),
@@ -156,7 +160,7 @@ public class InstanceCommandProcessor(
         return CommandAnswer.Ok(new { schoolId });
     }
 
-    /// <summary>As <see cref="SchoolsController.DeleteSchool"/>; a school that's
+    /// <summary>See <see cref="SchoolDeletion"/>; a school that's
     /// already gone counts as deleted.</summary>
     private async Task<CommandAnswer> DeleteSchoolAsync(JsonElement payload)
     {

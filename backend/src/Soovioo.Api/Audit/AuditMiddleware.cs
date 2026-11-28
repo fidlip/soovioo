@@ -80,7 +80,7 @@ public class AuditMiddleware(RequestDelegate next, ILogger<AuditMiddleware> logg
         var (payloadText, payload) = await ReadPayloadAsync(request);
 
         // In support mode as a school's user, the token is theirs: the
-        // SuperAdmin behind it is who did it, as whom on the side.
+        // support behind it is who did it, as whom on the side.
         var userId = user.ActorId() ?? audit?.UserId;
         var schoolId = ParseInt(user.FindFirstValue("schoolId")) ?? audit?.SchoolId;
         var asUserId = ParseInt(user.FindFirstValue(SupportClaims.AsUserId));

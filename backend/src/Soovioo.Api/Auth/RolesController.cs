@@ -17,7 +17,7 @@ namespace Soovioo.Api.Auth;
 [ApiController]
 [Route("api/roles")]
 [AuditArea("Role a práva")]
-public class RolesController(AppDbContext db, ICurrentSchoolContext currentSchool) : ControllerBase
+public class RolesController(AppDbContext db, ICurrentSchoolContext currentSchool, Notifications.Notifier notifier) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<IEnumerable<RoleDto>>> GetRoles()
@@ -147,6 +147,7 @@ public class RolesController(AppDbContext db, ICurrentSchoolContext currentSchoo
             foreach (var user in users)
             {
                 var wasActive = user.ActiveRoleId == id;
+                var rolesBefore = user.Roles.ToList();
                 user.Roles.Remove(role);
                 if (!user.Roles.Contains(target))
                 {
@@ -156,6 +157,7 @@ public class RolesController(AppDbContext db, ICurrentSchoolContext currentSchoo
                 {
                     user.ActiveRole = target;
                 }
+                await notifier.RolesChangedAsync(role.SchoolId, user.Id, rolesBefore, user.Roles);
             }
         }
 

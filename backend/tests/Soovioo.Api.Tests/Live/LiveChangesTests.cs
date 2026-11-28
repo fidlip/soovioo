@@ -18,7 +18,7 @@ public class LiveChangesTests
         new DbContextOptionsBuilder<AppDbContext>().UseInMemoryDatabase(dbName)
             .AddInterceptors(new LiveChanges(hub.Publisher(), NullLogger<LiveChanges>.Instance))
             .Options,
-        new FakeCurrentSchoolContext(null, isSuperAdmin: true));
+        new FakeCurrentSchoolContext(null));
 
     private static Notification Notification(int userId) =>
         new() { SchoolId = 1, UserId = userId, Type = NotificationType.Message, Title = "x", Page = "messages" };
@@ -112,7 +112,7 @@ public class LiveChangesTests
         using var db = Db();
         var session = new SupportSession
         {
-            SuperAdminUsername = "superadmin", SchoolId = 1, TicketId = 3, TicketAuthorUserId = 8, AsUserId = 9,
+            OperatorName = "Jana Operátorka", SchoolId = 1, TicketId = 3, TicketAuthorUserId = 8, AsUserId = 9,
             ExpiresAt = DateTimeOffset.UtcNow.AddHours(2),
         };
         db.SupportSessions.Add(session);

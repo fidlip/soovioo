@@ -31,8 +31,7 @@ public partial class EventsController(AppDbContext db, ICurrentSchoolContext cur
     {
         if (currentSchool.SchoolId is null)
         {
-            // SuperAdmin isn't tied to a school — cross-school events aren't
-            // in scope yet (see ROADMAP), so there's nothing to show them.
+            // A token without a school has no events.
             return Ok(Enumerable.Empty<EventDto>());
         }
         var schoolId = currentSchool.SchoolId.Value;

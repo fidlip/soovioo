@@ -6,7 +6,7 @@ import { FORM_FIELDS } from '../../forms';
 import { MarkdownEditor } from '@fidlip/soovioo-ui';
 import { SessionActionsService } from '../session-actions.service';
 
-/** "Opustit" in support mode: what was done, if the SuperAdmin wants to
+/** "Opustit" in support mode: what was done, if the support wants to
  * write it down — it goes to the ticket's thread (the school sees it) and
  * Logy. */
 @Component({

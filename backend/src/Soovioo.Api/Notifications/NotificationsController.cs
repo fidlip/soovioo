@@ -12,8 +12,7 @@ namespace Soovioo.Api.Notifications;
 
 /// <summary>The caller's own notifications (the bell), which kinds they
 /// want under it, in the daily e-mail and as a push (Nastavení), and the
-/// phones the push goes to. A SuperAdmin has a bell too (decisions on
-/// their support requests), nothing else here.</summary>
+/// phones the push goes to.</summary>
 [Authorize]
 [ApiController]
 [Route("api/notifications")]
@@ -24,7 +23,6 @@ public class NotificationsController(AppDbContext db, TimeProvider clock) : Cont
 
     /// <summary>Newest first; <paramref name="beforeId"/> continues below
     /// the last one shown, <paramref name="unread"/> leaves out the read ones.</summary>
-    [AllowSuperAdmin]
     [HttpGet]
     public async Task<ActionResult<NotificationPageDto>> GetNotifications([FromQuery] int? beforeId, [FromQuery] bool unread = false)
     {
@@ -51,7 +49,6 @@ public class NotificationsController(AppDbContext db, TimeProvider clock) : Cont
     /// accounts' and the support in the school as someone (the banners) in
     /// one request — the app asks on every navigation and once a minute.
     /// In support mode without the linked accounts: they're another school's.</summary>
-    [AllowSuperAdmin]
     [HttpGet("unread-counts")]
     public async Task<ActionResult<UnreadCountsDto>> GetUnreadCounts() =>
         Ok(new UnreadCountsDto(
@@ -60,7 +57,6 @@ public class NotificationsController(AppDbContext db, TimeProvider clock) : Cont
             User.InSupportMode() ? null : await db.LinkedAccountsOfAsync(CurrentUserId()),
             await SupportPresence.OfAsync(db, User, clock.GetUtcNow())));
 
-    [AllowSuperAdmin]
     [HttpPost("{id:int}/read")]
     [Support.MarksRead]
     [NoAudit]
@@ -76,7 +72,6 @@ public class NotificationsController(AppDbContext db, TimeProvider clock) : Cont
         return NoContent();
     }
 
-    [AllowSuperAdmin]
     [HttpPost("read-all")]
     [Support.MarksRead]
     [NoAudit]
@@ -244,16 +239,16 @@ public class NotificationsController(AppDbContext db, TimeProvider clock) : Cont
         if (roles.Any(r => r.Kind == RoleKind.Parent))
         {
             return [.. Enum.GetValues<NotificationType>().Where(t => t is not (NotificationType.Timetable or NotificationType.NewExcuse
-                or NotificationType.SupportTicket or NotificationType.SupportTicketUpdate)), .. timetable, .. support];
+                or NotificationType.SupportTicketUpdate)), .. timetable, .. support];
         }
         if (roles.Any(r => r.Kind == RoleKind.Student))
         {
             return [.. Enum.GetValues<NotificationType>().Where(t => t is not (NotificationType.Photo or NotificationType.Nickname
-                or NotificationType.Timetable or NotificationType.NewExcuse or NotificationType.SupportTicket
+                or NotificationType.Timetable or NotificationType.NewExcuse
                 or NotificationType.SupportTicketUpdate))];
         }
         return [NotificationType.Message, NotificationType.Event, NotificationType.TimetableChange, NotificationType.Substitution,
-            NotificationType.NewExcuse, NotificationType.Nickname, .. timetable, .. support];
+            NotificationType.NewExcuse, NotificationType.Nickname, NotificationType.RolesChanged, .. timetable, .. support];
     }
 
     private async Task<NotificationSettingsDto> SettingsOfAsync(User user)
@@ -302,7 +297,7 @@ public record NotificationDto(
 
 /// <param name="Messages">Conversations with something unread.</param>
 /// <param name="LinkedAccounts">The caller's accounts at other schools, null without any.</param>
-/// <param name="Support">SuperAdmins in the school as the caller or for
+/// <param name="Support">The support in the school as the caller or for
 /// their ticket, null without any.</param>
 public record UnreadCountsDto(
     int Notifications, int Messages, IReadOnlyList<LinkedAccountDto>? LinkedAccounts = null,

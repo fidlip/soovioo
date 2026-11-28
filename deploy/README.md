@@ -11,7 +11,7 @@ Jeden VPS, všechno v Dockeru (`docker-compose.yml` v tomto adresáři, na serve
 
 Domény:
 
-- `soovioo.cloud` — aplikace bez školy (superadmin oblast).
+- `soovioo.cloud` — aplikace bez školy.
 - `<slug>.soovioo.cloud` — škola. Všechny školy pokrývá jeden **wildcard certifikát**
   `*.soovioo.cloud` (Let's Encrypt, vydává a obnovuje Caddy přes DNS-01 výzvu v zóně na
   Cloudflare — viz [DNS](#dns)). Nová škola tak funguje hned a nehrozí limit Let's Encrypt
@@ -63,7 +63,7 @@ Adresář zakládá `deploy.sh`, jeho obsah spravují ty stacky a v tomhle repu 
 Verze: produkce hlásí vydání (`APP_VERSION` v `.env`: API `App__Version`, web `version.json`
 přes šablonu v Caddy), test datum commitu a jeho hash (`2026.11.08-13e982d`). Job `version`
 (`.github/scripts/version-json.sh`) zapíše do `version.json` v image `web` i poslední PR,
-které commit obsahuje. Admin a superadmin verzi vidí dole v sidebaru.
+které commit obsahuje. Admin verzi vidí dole v sidebaru.
 
 Na serveru se nic nebuilduje a není tam ani git checkout — jen `/opt/soovioo` s těmi
 třemi soubory a `.env`. Migrace DB se aplikují samy při startu `api`.
@@ -144,8 +144,9 @@ Settings → Secrets and variables → Actions:
 
 ## První spuštění
 
-Po prvním úspěšném Deploy: `https://soovioo.cloud` → přihlásit `superadmin` heslem
-z `SUPERADMIN_PASSWORD` (vynutí změnu hesla). Demo účty (`admin`/`ucitel`/… s hesly
+Po prvním úspěšném Deploy v aplikaci nejsou žádné účty: školy i jejich prvního admina
+zakládá backoffice příkazem `CreateSchool` (admin dostane e-mailem pozvánku k nastavení
+hesla). Demo účty (`admin`/`ucitel`/… s hesly
 `…123`) se v produkci **nezakládají** (`Seed:DemoAccounts` je zapnuté jen
 v `appsettings.Development.json`). Testovací škola `skola` (dříve `demo`) s ukázkovými daty ale vzniká
 z migrací i tady — bez účtů, smazat nebo použít jako ukázku. Adresy `demo` a `demo-…`
@@ -174,7 +175,7 @@ produkce, a bez záloh.
 - DNS: `test.soovioo.cloud` i `<slug>.test.soovioo.cloud` pokrývají stávající záznamy
   `*.soovioo.cloud` (DNS wildcard platí pro libovolnou hloubku, když `test` nemá vlastní záznam).
 - API s `App__MainDomain=test.soovioo.cloud`, `ASPNETCORE_ENVIRONMENT=Production`, bez demo
-  účtů (jen `superadmin`), push (FCM) vypnutý. E-maily jdou do Mailpitu:
+  účtů, push (FCM) vypnutý. E-maily jdou do Mailpitu:
   `https://test.soovioo.cloud/mailpit/`, přihlášení z `MAILPIT_UI_AUTH`.
 - Napojení na backoffice dává `BACKOFFICE_*` v `/opt/soovioo-test/.env` (prázdné = nepřipojeno).
 - Paměťové limity (API 512 MB, Postgres 256 MB, web a Mailpit 128 MB), aby test nevyhladověl

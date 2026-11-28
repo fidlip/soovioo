@@ -32,8 +32,7 @@ public class DashboardController(AppDbContext db, ICurrentSchoolContext currentS
     {
         if (currentSchool.SchoolId is null)
         {
-            // SuperAdmin isn't tied to a school and has no agenda pages to
-            // summarize — same "nothing to show" stance as EventsController.
+            // A token without a school has nothing to summarize.
             return Ok(new DashboardDto([], null, [], [], 0, [], [], [], null, [], null));
         }
 

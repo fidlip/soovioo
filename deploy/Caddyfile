@@ -51,7 +51,7 @@
 	}
 }
 
-# Bare main domain: no school — landing/SuperAdmin area.
+# Bare main domain: no school.
 # <slug>.{$MAIN_DOMAIN}: a school (an unknown slug gets the SPA's "school
 # doesn't exist" page). One wildcard certificate covers every school, issued
 # through a DNS-01 challenge in the Cloudflare zone — so a new school works

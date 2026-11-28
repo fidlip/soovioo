@@ -13,7 +13,7 @@ public class Person
 {
     public int Id { get; set; }
 
-    /// <summary>Null only for a SuperAdmin's person (not tied to a school).</summary>
+    /// <summary>Null only for persons from before every account belonged to a school.</summary>
     public int? SchoolId { get; set; }
     public School? School { get; set; }
 
@@ -61,7 +61,7 @@ public class Person
 public static class PersonNames
 {
     /// <summary>"Jana Nováková", falling back to the login name for accounts
-    /// without a Person (SuperAdmin) or without a filled-in name. Usable as
+    /// without a Person or without a filled-in name. Usable as
     /// the final step of an EF projection (evaluated client-side).</summary>
     public static string Display(Person? person, string username) =>
         person is null || person.FullName.Length == 0 ? username : person.FullName;

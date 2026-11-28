@@ -27,7 +27,8 @@ public class SupportResetTests
     private DbContextOptions<AppDbContext> Options() =>
         new DbContextOptionsBuilder<AppDbContext>().UseInMemoryDatabase(dbName).Options;
 
-    private AppDbContext SuperAdminDb() => new(Options(), new FakeCurrentSchoolContext(null, isSuperAdmin: true));
+    /// <summary>The test's only school (id 1).</summary>
+    private AppDbContext TheSchoolsDb() => new(Options(), new FakeCurrentSchoolContext(1));
 
     private AppDbContext SchoolDb() => new(Options(), new FakeCurrentSchoolContext(w.School.Id));
 
@@ -65,19 +66,19 @@ public class SupportResetTests
     private static T Ok<T>(ActionResult<T> result) =>
         Assert.IsAssignableFrom<T>(Assert.IsType<OkObjectResult>(result.Result).Value);
 
-    private record World(School School, User SuperAdmin, User Other, User Admin, User Admin2, int TicketId, int SessionId);
+    private record World(School School, User Carrier, User Other, User Admin, User Admin2, int TicketId, int SessionId);
 
     private World w = null!;
 
     private async Task SeedAsync()
     {
-        using var db = SuperAdminDb();
+        using var db = TheSchoolsDb();
         var school = new School { Name = "ZŠ Test", Slug = "test" };
         RoleSeeder.AddMissing(school);
         db.Schools.Add(school);
-        var superAdmin = new User { Username = "superadmin", PasswordHash = "x", IsSuperAdmin = true };
-        var other = new User { Username = "druhy", PasswordHash = "x", IsSuperAdmin = true };
-        db.Users.AddRange(superAdmin, other);
+        var carrier = new User { Username = "podpora", PasswordHash = "x" };
+        var other = new User { Username = "druhy", PasswordHash = "x" };
+        db.Users.AddRange(carrier, other);
         await db.SaveChangesAsync();
         var adminRole = school.Roles.Single(r => r.BuiltIn == UserRole.Admin);
         var admin = new User { Username = "reditel", PasswordHash = "x", SchoolId = school.Id, ActiveRole = adminRole, Roles = [adminRole] };
@@ -85,16 +86,16 @@ public class SupportResetTests
         db.Users.AddRange(admin, admin2);
         await db.SaveChangesAsync();
         var ticketId = backoffice.Seed(school.Id, new TicketActor(admin.Id, "reditel"), SupportTicketStatus.InProgress);
-        w = new World(school, superAdmin, other, admin, admin2, ticketId, 0);
+        w = new World(school, carrier, other, admin, admin2, ticketId, 0);
         w = w with { SessionId = await SessionAsync() };
     }
 
     private async Task<int> SessionAsync()
     {
-        using var db = SuperAdminDb();
+        using var db = TheSchoolsDb();
         var session = new SupportSession
         {
-            SuperAdminUserId = w.SuperAdmin.Id, SuperAdminUsername = "superadmin", SchoolId = w.School.Id,
+            CarrierUserId = w.Carrier.Id, OperatorName = "Jana Operátorka", SchoolId = w.School.Id,
             TicketId = w.TicketId, StartedAt = clock.Now, ExpiresAt = clock.Now.AddHours(2),
         };
         db.SupportSessions.Add(session);
@@ -330,7 +331,7 @@ public class SupportResetTests
 
         // Cancelled Monday: reopenable till Tuesday's end (Prague), as the backoffice says.
         backoffice.Support(w.TicketId, t => t with { ReopenableUntil = new DateTimeOffset(2026, 11, 10, 23, 0, 0, TimeSpan.Zero) });
-        using (var db = SuperAdminDb())
+        using (var db = TheSchoolsDb())
         {
             var job = new SupportChangeCleanupJob(db, backoffice, new MessageAttachmentStorageService(env), clock);
             clock.Now = new DateTimeOffset(2026, 11, 10, 22, 0, 0, TimeSpan.Zero);
@@ -363,7 +364,7 @@ public class SupportResetTests
                 w.TicketId, new ResetSupportChangesRequest(w.SessionId, "Rozbilo to rozvrh")));
             Assert.Contains(detail.Entries, e => e.Kind == nameof(SupportTicketEntryKind.SessionEnded) && e.SessionId == w.SessionId);
         }
-        using (var db = SuperAdminDb())
+        using (var db = TheSchoolsDb())
         {
             var session = db.SupportSessions.Single(s => s.Id == w.SessionId);
             Assert.Equal(clock.Now, session.EndedAt);

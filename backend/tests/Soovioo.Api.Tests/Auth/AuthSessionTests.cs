@@ -298,20 +298,16 @@ public class AuthSessionTests
     }
 
     [Fact]
-    public async Task TheSuperAdminsSessionCarriesOnOnASchoolsPage()
+    public async Task AnAccountWithoutASchoolCantLogIn()
     {
-        var admin = new User { Username = "superadmin", PasswordHash = "", IsSuperAdmin = true };
-        admin.PasswordHash = Hasher.HashPassword(admin, Password);
-        db.Users.Add(admin);
+        var carrier = new User { Username = "podpora", PasswordHash = "" };
+        carrier.PasswordHash = Hasher.HashPassword(carrier, Password);
+        db.Users.Add(carrier);
         await db.SaveChangesAsync();
-        var login = new DefaultHttpContext();
-        await Controller(login).Login(new LoginRequest("superadmin", Password, UseCookie: true));
-        var token = CookieValue(login, AuthSessionService.CookieName);
 
-        var result = await Controller(CookieRequest(token, cookie: AuthSessionService.CookieName)).Refresh(Page);
+        var result = await Controller(new DefaultHttpContext()).Login(new LoginRequest("podpora", Password, UseCookie: true));
 
-        var response = Assert.IsType<LoginResponse>(Assert.IsType<OkObjectResult>(result.Result).Value);
-        Assert.Equal("superadmin", response.Username);
+        Assert.IsType<UnauthorizedResult>(result.Result);
     }
 
     [Fact]
@@ -353,19 +349,8 @@ public class AuthSessionTests
         var admin = new User { Username = "admin", PasswordHash = "x", ActiveRole = db.Role(UserRole.Admin, SchoolId), SchoolId = SchoolId };
         db.Users.Add(admin);
         await db.SaveChangesAsync();
-        var users = new UsersController(
-            db, new FakeCurrentSchoolContext(SchoolId), new FakeEmailSender(),
-            Options.Create(new AppLinkOptions()), AuthTestServices.RefreshTokens(db, clock),
-            NullLogger<UsersController>.Instance)
-        {
-            ControllerContext = new ControllerContext
-            {
-                HttpContext = new DefaultHttpContext
-                {
-                    User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, admin.Id.ToString())])),
-                },
-            },
-        };
+        var users = AuthTestServices.Users(
+            db, SchoolId, new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, admin.Id.ToString())])), clock);
 
         var person = new Soovioo.Api.People.Person { User = user, LastName = "Učitelová", SchoolId = SchoolId };
         person.TeacherProfile = new Soovioo.Api.People.TeacherProfile { Person = person, SchoolId = SchoolId };

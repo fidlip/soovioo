@@ -6,10 +6,9 @@
 >
   <span
     ><i class="pi pi-shield mr-1"></i>@if (presence.asMe) {
-    <strong>superadmin {{ presence.superAdminName }}</strong> se přihlásil k
-    vašemu účtu } @else {
-    <strong>superadmin {{ presence.superAdminName }}</strong> je přihlášen jako
-    {{ presence.as }} }</span
+    <strong>Podpora Soovioo</strong> ({{ presence.operatorName }}) je přihlášena
+    k vašemu účtu } @else { <strong>Podpora Soovioo</strong> ({{
+    presence.operatorName }}) je přihlášena jako {{ presence.as }} }</span
   >
   @if (presence.asMe) {
   <button
@@ -39,10 +38,10 @@
   styleClass="w-full max-w-lg"
 >
   <p class="mt-0">
-    Superadmin <strong>{{ presence.superAdminName }}</strong> z podpory Soovioo
-    je od {{ presence.startedAt | dateFormat: 'dateTime' }} přihlášen k vašemu
-    účtu ({{ presence.as }}). Škola mu to povolila kvůli požadavku na podporu —
-    vidí aplikaci tak jako vy, aby našel a opravil problém.
+    <strong>Podpora Soovioo</strong> ({{ presence.operatorName }}) je od {{
+    presence.startedAt | dateFormat: 'dateTime' }} přihlášena k vašemu účtu ({{
+    presence.as }}). Škola jí to povolila kvůli požadavku na podporu — vidí
+    aplikaci tak jako vy, aby našla a opravila problém.
   </p>
   <p>
     Vše, co při tom udělá, se zaznamenává do Logů školy a škola to může vrátit.

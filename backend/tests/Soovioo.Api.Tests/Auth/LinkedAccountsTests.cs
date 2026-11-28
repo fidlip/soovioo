@@ -191,13 +191,13 @@ public class LinkedAccountsTests
     }
 
     [Fact]
-    public async Task ASuperAdminInSupportModeCantLink()
+    public async Task AnAccountWithoutASchoolCantLink()
     {
         var db = DbOf(SchoolA);
-        var superAdmin = new User { Username = "superadmin", PasswordHash = "", IsSuperAdmin = true };
-        db.Users.Add(superAdmin);
+        var carrier = new User { Username = "podpora", PasswordHash = "" };
+        db.Users.Add(carrier);
         await db.SaveChangesAsync();
-        var http = new DefaultHttpContext { User = TestRoles.PrincipalOf(superAdmin) };
+        var http = new DefaultHttpContext { User = TestRoles.PrincipalOf(carrier) };
 
         ErrorOf(await Controller(http: http).Link(new LinkAccountRequest("udoli", "novak", Password)));
 
@@ -554,13 +554,7 @@ public class LinkedAccountsTests
         person.ParentProfile = new Soovioo.Api.People.ParentProfile { Person = person, SchoolId = SchoolA };
         db.Persons.Add(person);
         await db.SaveChangesAsync();
-        var users = new UsersController(
-            db, new FakeCurrentSchoolContext(SchoolA), new FakeEmailSender(),
-            Options.Create(new AppLinkOptions()), AuthTestServices.RefreshTokens(db, clock),
-            NullLogger<UsersController>.Instance)
-        {
-            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext { User = TestRoles.PrincipalOf(admin) } },
-        };
+        var users = AuthTestServices.Users(db, SchoolA, TestRoles.PrincipalOf(admin), clock);
 
         Assert.IsType<OkObjectResult>((await users.UpdateUser(inA.Id, new UpdateUserRequest("rodic", [db.Role(UserRole.Parent, SchoolA).Id], person.Id, Password: "od-skoly"))).Result);
 
@@ -577,13 +571,7 @@ public class LinkedAccountsTests
         person.ParentProfile = new Soovioo.Api.People.ParentProfile { Person = person, SchoolId = SchoolA };
         db.Persons.Add(person);
         await db.SaveChangesAsync();
-        var users = new UsersController(
-            db, new FakeCurrentSchoolContext(SchoolA), new FakeEmailSender(),
-            Options.Create(new AppLinkOptions()), AuthTestServices.RefreshTokens(db, clock),
-            NullLogger<UsersController>.Instance)
-        {
-            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext { User = TestRoles.PrincipalOf(admin) } },
-        };
+        var users = AuthTestServices.Users(db, SchoolA, TestRoles.PrincipalOf(admin), clock);
 
         Assert.IsType<OkObjectResult>((await users.UpdateUser(inA.Id, new UpdateUserRequest("rodic", [db.Role(UserRole.Parent, SchoolA).Id], person.Id))).Result);
 

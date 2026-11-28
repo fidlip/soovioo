@@ -11,8 +11,7 @@ namespace Soovioo.Api.Live;
 /// <summary>One connection per open tab for everything live: the server
 /// only says what changed (<see cref="LiveEvents"/>), the page loads it
 /// through the API as before. A user's tabs get their own events (by the
-/// token's user, see <see cref="LivePublisher"/>), a SuperAdmin's the
-/// SuperAdmins' ones, a tab in support mode its session's, and a ticket's
+/// token's user, see <see cref="LivePublisher"/>), a tab in support mode its session's, and a ticket's
 /// detail the ticket's (within the school) while it watches it. A tab in support mode keeps its
 /// session alive (<see cref="SupportLiveness"/>).</summary>
 [Authorize]
@@ -28,10 +27,6 @@ public class LiveHub(AppDbContext db, SupportLiveness liveness) : Hub
             await Groups.AddToGroupAsync(Context.ConnectionId, LiveGroups.Session(sessionId));
             await liveness.ConnectedAsync(sessionId);
         }
-        else if (user.IsInRole(nameof(UserRole.SuperAdmin)))
-        {
-            await Groups.AddToGroupAsync(Context.ConnectionId, LiveGroups.SuperAdmins);
-        }
         await base.OnConnectedAsync();
     }
 
@@ -45,8 +40,7 @@ public class LiveHub(AppDbContext db, SupportLiveness liveness) : Hub
     }
 
     /// <summary>The ticket's detail is open: tell it when the ticket changes.
-    /// Only a ticket the caller may read — any for a SuperAdmin, the
-    /// session's in support mode, the school's own for its admins.</summary>
+    /// Only a ticket the caller may read — the session's in support mode, the school's own for its admins.</summary>
     public async Task WatchTicket(int ticketId)
     {
         if (await SchoolOfAsync(ticketId) is { } schoolId)
@@ -94,8 +88,6 @@ public class LiveHub(AppDbContext db, SupportLiveness liveness) : Hub
 
 public static class LiveGroups
 {
-    public const string SuperAdmins = "superadmins";
-
     public static string Session(int sessionId) => $"session:{sessionId}";
 
     public static string Ticket(int schoolId, int ticketId) => $"ticket:{schoolId}:{ticketId}";

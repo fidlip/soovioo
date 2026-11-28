@@ -4,9 +4,9 @@
       text="Podpora Soovioo může kvůli požadavku vstoupit do školy, aby pomohla s nastavením nebo vyřešila problém — vždy jen ten, kdo požadavek řeší. Každý vstup a všechny změny při něm jsou v Lozích. „Po schválení“: vstup povolujete v požadavku, vždy na {{ duration() }}. Mění jen admin školy."
   /></ng-template>
   <form class="flex flex-wrap items-end gap-2" (ngSubmit)="save()">
-    <app-float-field label="Superadmin smí vstoupit" for="supportAccess">
+    <app-float-field label="Podpora smí vstoupit" for="supportAccess">
       <p-select
-        ariaLabel="Superadmin smí vstoupit"
+        ariaLabel="Podpora smí vstoupit"
         inputId="supportAccess"
         [options]="accessOptions"
         optionLabel="label"

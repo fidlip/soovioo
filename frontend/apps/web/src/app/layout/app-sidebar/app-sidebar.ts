@@ -118,20 +118,11 @@ export class AppSidebar {
     );
   }
 
-  protected isSuperAdmin(): boolean {
-    return this.authApi.isSuperAdmin();
-  }
-
   protected seesDeployedVersion(): boolean {
-    return this.authApi.isAdmin() || this.isSuperAdmin();
+    return this.authApi.isAdmin();
   }
 
-  /** SuperAdmin lives outside the `:schoolSlug` route tree (see
-   * app.routes.ts), so its Settings link can't go through
-   * `SchoolContextService.link()`. */
   protected settingsLink(): string[] {
-    return this.isSuperAdmin()
-      ? ['/superadmin/settings']
-      : this.schoolContext.link('settings');
+    return this.schoolContext.link('settings');
   }
 }

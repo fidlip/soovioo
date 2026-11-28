@@ -14,8 +14,8 @@ export type NotificationType =
   | 'Substitution'
   | 'NewExcuse'
   | 'Nickname'
-  | 'SupportTicket'
-  | 'SupportTicketUpdate';
+  | 'SupportTicketUpdate'
+  | 'RolesChanged';
 
 export interface AppNotification {
   id: number;
@@ -27,8 +27,7 @@ export interface AppNotification {
   /** What on that page — the conversation for `messages`. */
   targetId: number | null;
   /** The page with the thing on it, without the school part, e.g.
-   * `grades?grade=12`; a SuperAdmin's outside any school, e.g.
-   * `superadmin?enter=3`. */
+   * `grades?grade=12`. */
   link: string;
   createdAt: string;
   read: boolean;
@@ -40,7 +39,7 @@ export interface UnreadCounts {
   messages: number;
   /** The user's accounts at other schools; absent without any. */
   linkedAccounts?: LinkedAccount[] | null;
-  /** SuperAdmins in the school as the user or for their ticket (the
+  /** The support in the school as the user or for their ticket (the
    * banners); absent without any. */
   support?: SupportPresence[] | null;
 }
@@ -132,8 +131,8 @@ export const NOTIFICATION_TYPE_LABELS: Record<NotificationType, string> = {
   Substitution: 'Suplování',
   NewExcuse: 'Nové omluvenky ke schválení',
   Nickname: 'Přezdívky ke schválení',
-  SupportTicket: 'Požadavky škol na podporu',
   SupportTicketUpdate: 'Vyřizování požadavků na podporu',
+  RolesChanged: 'Změny vašich rolí',
 };
 
 /** Times offered for the daily e-mail, `HH:mm` every half hour. */

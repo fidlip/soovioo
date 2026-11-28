@@ -50,7 +50,7 @@ public static class SupportAsPolicy
         AppDbContext db, int schoolId, IReadOnlyCollection<int>? ids = null)
     {
         var query = db.Users.IgnoreQueryFilters().AsNoTracking()
-            .Where(u => u.SchoolId == schoolId && u.DeactivatedAt == null && u.ErasedAt == null && !u.IsSuperAdmin);
+            .Where(u => u.SchoolId == schoolId && u.DeactivatedAt == null && u.ErasedAt == null);
         if (ids is not null)
         {
             query = query.Where(u => ids.Contains(u.Id));
@@ -79,7 +79,7 @@ public static class SupportAsPolicy
     /// admin when the school allows that (their next request gets a new
     /// token, see <see cref="SupportSessionGuardMiddleware"/>), else end.
     /// Doesn't save.</summary>
-    /// <param name="by">Who changed it — the SuperAdmin inside learns it.</param>
+    /// <param name="by">Who changed it — the support inside learns it.</param>
     public static async Task ApplyToSessionsAsync(AppDbContext db, School school, DateTimeOffset now, string by)
     {
         var sessions = await db.SupportSessions.IgnoreQueryFilters()

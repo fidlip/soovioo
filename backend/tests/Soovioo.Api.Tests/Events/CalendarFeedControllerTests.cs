@@ -9,8 +9,8 @@ namespace Soovioo.Api.Tests.Events;
 
 public class CalendarFeedControllerTests
 {
-    private static AppDbContext NewDb(DbContextOptions<AppDbContext> options, int? schoolId, bool isSuperAdmin = false) =>
-        new(options, new FakeCurrentSchoolContext(schoolId, isSuperAdmin));
+    private static AppDbContext NewDb(DbContextOptions<AppDbContext> options, int? schoolId) =>
+        new(options, new FakeCurrentSchoolContext(schoolId));
 
     [Fact]
     public async Task ValidTokenReturnsIcsWithTheUsersSchoolEvents()
@@ -19,10 +19,7 @@ public class CalendarFeedControllerTests
             .UseInMemoryDatabase(Guid.NewGuid().ToString())
             .Options;
 
-        // Seeded as SuperAdmin so rows for both schools actually get written
-        // (see MultiTenancyQueryFilterTests for why a non-SuperAdmin context
-        // can't be used for seeding).
-        using (var seedDb = NewDb(options, null, isSuperAdmin: true))
+        using (var seedDb = NewDb(options, null))
         {
             var schoolA = new School { Name = "Škola A", Slug = "a" };
             var schoolB = new School { Name = "Škola B", Slug = "b" };
@@ -41,7 +38,7 @@ public class CalendarFeedControllerTests
         }
 
         // No ICurrentSchoolContext available for an unauthenticated feed
-        // request — SchoolId/IsSuperAdmin are irrelevant here since the
+        // request — SchoolId is irrelevant here since the
         // controller looks the token up with IgnoreQueryFilters().
         using var db = NewDb(options, null);
         var result = await new CalendarFeedController(db).GetFeed("tok-a");

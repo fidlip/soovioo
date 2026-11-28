@@ -639,7 +639,7 @@ public class SupportTicketsController(
         foreach (var s in sessions)
         {
             entries.Add(new SupportTicketEntryDto(
-                0, s.StartedAt, nameof(SupportTicketEntryKind.SessionStarted), s.SuperAdminUsername, true, null, null, null,
+                0, s.StartedAt, nameof(SupportTicketEntryKind.SessionStarted), s.OperatorName, true, null, null, null,
                 s.Id, InactiveSince: s.EndedAt is null && s.ExpiresAt > now ? s.DisconnectedAt : null,
                 Changes: changes.GetValueOrDefault(s.Id)));
             var left = local.Any(e => e.Kind == SupportTicketEntryKind.Visit && e.SessionId == s.Id);
@@ -648,10 +648,10 @@ public class SupportTicketsController(
                 entries.Add(new SupportTicketEntryDto(
                     0, s.EndedAt ?? s.ExpiresAt,
                     (s.EndedAt is null ? SupportTicketEntryKind.SessionExpired : SupportTicketEntryKind.SessionEnded).ToString(),
-                    s.SuperAdminUsername, true, null, null, null, s.Id));
+                    s.OperatorName, true, null, null, null, s.Id));
             }
         }
-        var names = sessions.ToDictionary(s => s.Id, s => s.SuperAdminUsername);
+        var names = sessions.ToDictionary(s => s.Id, s => s.OperatorName);
         entries.AddRange(actions.Select(a => new SupportTicketEntryDto(
             0, a.At, nameof(SupportTicketEntryKind.SessionAction), names[a.SessionId], true,
             a.Description ?? $"{a.Area}: změna", null, null, a.SessionId, a.StatusCode, As: a.AsUserName)));

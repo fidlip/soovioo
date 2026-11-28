@@ -19,10 +19,7 @@ import {
   AuditLogEntry,
   AuditLogOption,
   AuditLogQuery,
-  AuthApiService,
   DateFormatPipe,
-  SchoolsApiService,
-  SupportApiService,
   formatDate,
 } from '@soovioo/shared';
 import { AppIcon } from '../app-icon';
@@ -31,17 +28,14 @@ import { ClearFilters, FloatField } from '../forms';
 import { Loading } from '@fidlip/soovioo-ui';
 
 const ROLE_LABELS: Record<string, string> = {
-  SuperAdmin: 'superadmin',
   Admin: 'admin',
   Teacher: 'učitel',
   Parent: 'rodič',
   Student: 'žák',
 };
 
-/** "Logy" — the audit log of changes and logins. A SuperAdmin sees every
- * school (filterable by school) plus the support-mode visits on a page of its
- * own; a school sees only its own, support-mode changes flagged, in
- * Administrace → Aplikace. */
+/** "Logy" — the school's audit log of changes and logins, support-mode
+ * changes flagged, in Administrace → Aplikace. */
 @Component({
   selector: 'app-logs-page',
   imports: [
@@ -65,9 +59,6 @@ const ROLE_LABELS: Record<string, string> = {
 })
 export class LogsPage {
   private readonly auditApi = inject(AuditLogApiService);
-  private readonly supportApi = inject(SupportApiService);
-  private readonly schoolsApi = inject(SchoolsApiService);
-  protected readonly isSuperAdmin = inject(AuthApiService).isSuperAdmin();
   /** Off inside Administrace, whose tabs already name it. */
   readonly showTitle = input(true);
 
@@ -109,12 +100,10 @@ export class LogsPage {
     { label: 'Agenda', key: (e) => e.area, text: (e) => e.area },
   ];
 
-  protected readonly schoolOptions = signal<AuditLogOption[]>([]);
   protected readonly classOptions = signal<AuditLogOption[]>([]);
   protected readonly userOptions = signal<AuditLogOption[]>([]);
   protected readonly areaOptions = signal<string[]>([]);
 
-  protected filterSchoolId: number | null = null;
   protected filterClassId: number | null = null;
   protected filterUserId: number | null = null;
   protected filterArea: string | null = null;
@@ -131,23 +120,6 @@ export class LogsPage {
   constructor() {
     this.loadFilterOptions();
     this.reload();
-    if (this.isSuperAdmin) {
-      this.schoolsApi.getSchools(1, 100).subscribe({
-        next: (result) =>
-          this.schoolOptions.set(
-            result.items.map((s) => ({ id: s.id, name: s.name })),
-          ),
-        error: (err) => console.error('getSchools failed', err),
-      });
-    }
-  }
-
-  protected onSchoolChange(): void {
-    // Classes and people differ per school.
-    this.filterClassId = null;
-    this.filterUserId = null;
-    this.loadFilterOptions();
-    this.onFilterChange();
   }
 
   protected onFilterChange(): void {
@@ -156,7 +128,6 @@ export class LogsPage {
   }
 
   protected clearFilters(): void {
-    this.filterSchoolId = null;
     this.filterClassId = null;
     this.filterUserId = null;
     this.filterArea = null;
@@ -170,7 +141,6 @@ export class LogsPage {
 
   protected hasFilters(): boolean {
     return (
-      this.filterSchoolId !== null ||
       this.filterClassId !== null ||
       this.filterUserId !== null ||
       this.filterArea !== null ||
@@ -236,12 +206,12 @@ export class LogsPage {
     return entry.userDisplayName ?? entry.username ?? 'nepřihlášený';
   }
 
-  /** "podpora (superadmin X)", "… jako učitel Jan Novák"; null outside support mode. */
+  /** "podpora (Jana Operátorka)", "… jako učitel Jan Novák"; null outside support mode. */
   protected supportLabel(entry: AuditLogEntry): string | null {
     if (!entry.supportBy) {
       return null;
     }
-    const by = `podpora (superadmin ${entry.supportBy})`;
+    const by = `podpora (${entry.supportBy})`;
     return entry.asUserName ? `${by} jako ${entry.asUserName}` : by;
   }
 
@@ -263,7 +233,7 @@ export class LogsPage {
   }
 
   private loadFilterOptions(): void {
-    this.auditApi.getFilterOptions(this.filterSchoolId).subscribe({
+    this.auditApi.getFilterOptions().subscribe({
       next: (options) => {
         this.areaOptions.set(options.areas);
         this.userOptions.set(options.users);
@@ -279,7 +249,6 @@ export class LogsPage {
     const to = this.filterTo ? new Date(this.filterTo) : null;
     to?.setDate(to.getDate() + 1);
     return {
-      schoolId: this.filterSchoolId,
       schoolClassId: this.filterClassId,
       userId: this.filterUserId,
       area: this.filterArea,

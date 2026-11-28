@@ -18,7 +18,7 @@ const CHECK_MS = 20_000;
 
 /** Support mode ended by someone else (the school reset the changes,
  * cancelled the ticket, took the approval back…): who and why — the tab
- * goes back only once the SuperAdmin confirms it. Learnt from the live
+ * goes back only once the support confirms it. Learnt from the live
  * connection, the next request, or asking now and then without it. */
 @Component({
   selector: 'app-support-ended-dialog',

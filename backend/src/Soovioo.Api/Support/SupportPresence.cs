@@ -6,7 +6,7 @@ using Soovioo.Api.People;
 
 namespace Soovioo.Api.Support;
 
-/// <summary>A SuperAdmin in the school as one of its users, for the banners:
+/// <summary>The support in the school as one of its users, for the banners:
 /// the user they are in as, and the author of the ticket they came for, see
 /// it while the session runs.</summary>
 public static class SupportPresence
@@ -31,7 +31,7 @@ public static class SupportPresence
             {
                 var asMe = s.AsUserId == me;
                 return new SupportPresenceDto(
-                    s.Id, asMe, s.SuperAdminUsername,
+                    s.Id, asMe, s.OperatorName,
                     s.AsName ?? "", s.StartedAt, asMe ? null : s.TicketId, asMe ? null : s.TicketTitle);
             }).ToList();
     }
@@ -41,5 +41,5 @@ public static class SupportPresence
 /// caller's ticket (<paramref name="TicketId"/>, <paramref name="TicketTitle"/>).</param>
 /// <param name="As">"učitel Jan Novák".</param>
 public record SupportPresenceDto(
-    int SessionId, bool AsMe, string SuperAdminName, string As, DateTimeOffset StartedAt, int? TicketId,
+    int SessionId, bool AsMe, string OperatorName, string As, DateTimeOffset StartedAt, int? TicketId,
     string? TicketTitle);

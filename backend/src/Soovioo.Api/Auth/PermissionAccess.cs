@@ -23,7 +23,7 @@ public static class PermissionAccess
         int.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
     /// <summary>The kind of the active role (the token's role claim); null
-    /// for SuperAdmin.</summary>
+    /// without one.</summary>
     public static RoleKind? ActiveKind(this ClaimsPrincipal user) =>
         Enum.TryParse<RoleKind>(user.FindFirstValue(ClaimTypes.Role), out var kind) ? kind : null;
 
@@ -196,7 +196,7 @@ public static class PermissionAccess
         {
             return new Dictionary<Permission, PermissionScope>();
         }
-        // Support mode: the SuperAdmin acts as the school's Admin without
+        // Support mode: the operator acts as the school's Admin without
         // being one of its accounts — unless entered as one of them.
         var support = Support.SupportClaims.InSupportMode(user) && !Support.SupportClaims.InSupportAsUser(user);
         var cache = RolePermissionCache.Of(db);
@@ -214,8 +214,7 @@ public static class PermissionAccess
 
 /// <summary>The endpoint needs <paramref name="permission"/> in some scope
 /// (403 otherwise) — narrower scopes are checked inside, per class or pupil.
-/// Goes together with <c>[Authorize]</c>; a SuperAdmin is left to
-/// <see cref="SuperAdminScopeFilter"/>.</summary>
+/// Goes together with <c>[Authorize]</c>.</summary>
 [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method, AllowMultiple = true)]
 public class RequirePermissionAttribute(Permission permission) : Attribute, IAsyncAuthorizationFilter
 {
@@ -224,7 +223,7 @@ public class RequirePermissionAttribute(Permission permission) : Attribute, IAsy
     public async Task OnAuthorizationAsync(AuthorizationFilterContext context)
     {
         var user = context.HttpContext.User;
-        if (user.Identity?.IsAuthenticated != true || user.IsInRole(nameof(UserRole.SuperAdmin)))
+        if (user.Identity?.IsAuthenticated != true)
         {
             return;
         }

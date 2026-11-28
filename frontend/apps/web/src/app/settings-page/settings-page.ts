@@ -116,10 +116,7 @@ export class SettingsPage {
    * refuses those endpoints): only Vzhled is left. */
   protected readonly ownAccount = !this.authApi.getSupportInfo();
 
-  // Hidden for SuperAdmin: calendar/events are a per-school feature SuperAdmin
-  // has no "Kalendář" nav link for either, see app.html.
-  protected readonly showCalendarFeed =
-    this.ownAccount && !this.authApi.isSuperAdmin();
+  protected readonly showCalendarFeed = this.ownAccount;
   protected readonly feedUrl = signal<string | null>(null);
 
   /** "Zpětná vazba" to the Soovioo team — a school's own users only, and
@@ -133,10 +130,9 @@ export class SettingsPage {
     this.feedbackApi.send(request);
   protected readonly feedUrlCopied = signal(false);
 
-  /** A person's own accounts: not for the SuperAdmin, support mode or a
-   * demo school, which the API refuses anyway. */
+  /** A person's own accounts: not for support mode or a demo school,
+   * which the API refuses anyway. */
   protected readonly showLinkedAccounts =
-    !this.authApi.isSuperAdmin() &&
     !this.authApi.getSupportInfo() &&
     !this.authApi.mustChangePassword() &&
     !isDemoSlug(this.schoolContext.slug());
@@ -246,15 +242,13 @@ export class SettingsPage {
       });
     }
 
-    if (!this.authApi.isSuperAdmin()) {
-      this.profileApi.getVisibility().subscribe({
-        next: (settings) => this.visibility.set(settings),
-        error: (err) => console.error('getVisibility failed', err),
-      });
-      this.loadNotificationSettings();
-    }
+    this.profileApi.getVisibility().subscribe({
+      next: (settings) => this.visibility.set(settings),
+      error: (err) => console.error('getVisibility failed', err),
+    });
+    this.loadNotificationSettings();
 
-    if (!this.authApi.isSuperAdmin() && !this.authApi.getSupportInfo()) {
+    if (!this.authApi.getSupportInfo()) {
       this.feedbackApi.availability().subscribe({
         next: (result) => this.showFeedback.set(result.available),
         error: () => this.showFeedback.set(false),
@@ -279,9 +273,7 @@ export class SettingsPage {
         next: (profile) => {
           this.profile.set(profile);
           // Whether there's an address for the daily e-mail.
-          if (!this.authApi.isSuperAdmin()) {
-            this.loadNotificationSettings();
-          }
+          this.loadNotificationSettings();
           if (this.nicknameChanged(profile)) {
             this.saveNickname();
           } else {
@@ -346,12 +338,7 @@ export class SettingsPage {
             // the forced-change redirect that brought the user here no
             // longer applies once their own password is in place.
             setTimeout(
-              () =>
-                this.router.navigate(
-                  this.authApi.isSuperAdmin()
-                    ? ['/superadmin']
-                    : this.schoolContext.link('home'),
-                ),
+              () => this.router.navigate(this.schoolContext.link('home')),
               1200,
             );
           }

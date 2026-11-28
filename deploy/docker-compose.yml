@@ -43,7 +43,6 @@ services:
       Jwt__SigningKey: ${JWT_SIGNING_KEY:?set in .env}
       App__PathBasedTenant: "false"
       App__MainDomain: ${MAIN_DOMAIN:?set in .env}
-      Seed__SuperAdminPassword: ${SUPERADMIN_PASSWORD:-}
       Smtp__Host: ${SMTP_HOST:-}
       Smtp__Port: ${SMTP_PORT:-587}
       Smtp__EnableSsl: ${SMTP_ENABLE_SSL:-true}

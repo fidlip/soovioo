@@ -18,8 +18,8 @@ public class AuthSessionService(
 {
     public const string CookieName = "soovioo_refresh";
 
-    /// <summary>One cookie per school (<c>soovioo_refresh_{schoolId}</c>),
-    /// the bare name for the SuperAdmin: the schools' pages share the API's
+    /// <summary>One cookie per school (<c>soovioo_refresh_{schoolId}</c>;
+    /// the bare name only for sessions from before): the schools' pages share the API's
     /// host, so with a single cookie a login in one school's tab replaced the
     /// session of another school's tab.</summary>
     public static string CookieNameFor(int? schoolId) =>
@@ -44,8 +44,8 @@ public class AuthSessionService(
 
     /// <summary>Raw refresh token from the request body (mobile) or, on the
     /// web, from the cookie of <paramref name="schoolId"/>'s page — falling
-    /// back to the bare cookie, which a SuperAdmin on a school's page and
-    /// sessions from before the per-school cookies have. A cookie-borne token
+    /// back to the bare cookie, which sessions from before the per-school
+    /// cookies have. A cookie-borne token
     /// counts only with the CSRF header. <c>Cookie</c> names the cookie it
     /// came from, null for the body.</summary>
     public static (string? Token, string? Cookie) ReadRefreshToken(HttpRequest request, string? bodyToken, int? schoolId)
@@ -90,7 +90,7 @@ public class AuthSessionService(
         return new LoginResponse(
             tokenFactory.CreateToken(user, school, await PermissionsOfAsync(user)),
             user.Username,
-            user.IsSuperAdmin || user.ActiveRole is null ? nameof(UserRole.SuperAdmin) : user.ActiveRole.Kind.ToString(),
+            user.ActiveRole?.Kind.ToString() ?? "",
             school?.Name,
             school?.Slug,
             useCookie ? null : refresh.Token);

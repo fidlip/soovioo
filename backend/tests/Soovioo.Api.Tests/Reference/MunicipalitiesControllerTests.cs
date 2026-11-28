@@ -13,7 +13,7 @@ public class MunicipalitiesControllerTests
         var options = new DbContextOptionsBuilder<AppDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString())
             .Options;
-        using var db = new AppDbContext(options, new FakeCurrentSchoolContext(null, isSuperAdmin: true));
+        using var db = new AppDbContext(options, new FakeCurrentSchoolContext(null));
         db.Municipalities.AddRange(
             new Municipality { Code = "554791", Name = "Plzeň", DistrictCode = "CZ0323" },
             new Municipality { Code = "558851", Name = "Plzeň-sever", DistrictCode = "CZ0325" },

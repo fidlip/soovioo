@@ -16,7 +16,7 @@ function entry(
     id: ++id,
     at,
     kind,
-    authorName: 'superadmin',
+    authorName: 'Jana Operátorka',
     bySupport: true,
     text: null,
     status: null,

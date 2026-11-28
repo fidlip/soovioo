@@ -15,8 +15,7 @@ public record NotificationDraft(
 /// switched off under the bell, in the e-mail and for push; an unread notification about the same thing is updated
 /// instead of adding another one (and pushed again). A deleted thing takes
 /// its notifications along (a database trigger, see the migration
-/// NotificationsOfDeletedThings). A SuperAdmin (no school) gets them too,
-/// under the school they're about.</summary>
+/// NotificationsOfDeletedThings).</summary>
 public class Notifier(AppDbContext db, TimeProvider clock)
 {
     public const int PreviewLength = 140;
@@ -107,6 +106,32 @@ public class Notifier(AppDbContext db, TimeProvider clock)
             mergeUnread: false);
     }
 
+    /// <summary>The user's roles changed: which ones they got and lost.
+    /// Nothing when the set stayed the same.</summary>
+    public Task RolesChangedAsync(int schoolId, int userId, IEnumerable<Role> before, IEnumerable<Role> after)
+    {
+        var was = before.Select(r => r.Id).ToHashSet();
+        var now = after.Select(r => r.Id).ToHashSet();
+        var added = after.Where(r => !was.Contains(r.Id)).Select(r => r.Name).ToList();
+        var removed = before.Where(r => !now.Contains(r.Id)).Select(r => r.Name).ToList();
+        if (added.Count == 0 && removed.Count == 0)
+        {
+            return Task.CompletedTask;
+        }
+        var parts = new List<string>();
+        if (added.Count > 0)
+        {
+            parts.Add($"Nová role: {string.Join(", ", added)}.");
+        }
+        if (removed.Count > 0)
+        {
+            parts.Add($"Odebraná role: {string.Join(", ", removed)}.");
+        }
+        return AddAsync(schoolId,
+            [new NotificationDraft(userId, NotificationType.RolesChanged, "Změna vašich rolí", string.Join(" ", parts), "home")],
+            mergeUnread: false);
+    }
+
     public Task AddAsync(int schoolId, IReadOnlyCollection<NotificationDraft> drafts) =>
         AddAsync(schoolId, drafts, mergeUnread: true);
 
@@ -118,7 +143,7 @@ public class Notifier(AppDbContext db, TimeProvider clock)
         }
         var userIds = drafts.Select(d => d.UserId).Distinct().ToList();
         var users = (await db.Users.IgnoreQueryFilters()
-                .Where(u => userIds.Contains(u.Id) && (u.SchoolId == schoolId || u.SchoolId == null && u.IsSuperAdmin)
+                .Where(u => userIds.Contains(u.Id) && u.SchoolId == schoolId
                     && u.DeactivatedAt == null)
                 .Select(u => new
                 {

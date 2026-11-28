@@ -13,19 +13,13 @@ using Soovioo.Api.People;
 namespace Soovioo.Api.Support;
 
 /// <summary>Support sessions — entering with the school's key, switching
-/// whom it is, leaving — and managing the SuperAdmin accounts.</summary>
+/// whom it is, leaving.</summary>
 [ApiController]
 [AuditArea("Podpora")]
 public class SupportController(
-    AppDbContext db, SupportSessionService supportSessions, RefreshTokenService refreshTokens, TimeProvider clock)
+    AppDbContext db, SupportSessionService supportSessions, TimeProvider clock)
     : ControllerBase
 {
-    private static readonly PasswordHasher<User> Hasher = new();
-
-    /// <summary>The built-in SuperAdmin account (seeded at startup) — can't be
-    /// deleted or renamed by anyone, so there's always a way back in.</summary>
-    public const string BuiltInUsername = "superadmin";
-
     /// <summary>The support's entry signed with the ticket's key the school approved
     /// (<see cref="SupportKeys.EnterAsync"/>) → support access token + support cookie.
     /// Anonymous: on a school's page there's no session yet.</summary>
@@ -49,7 +43,7 @@ public class SupportController(
     public IActionResult GetCurrentSession() =>
         User.HasClaim(c => c.Type == SupportClaims.SessionId) ? NoContent() : BadRequest("Nejste v režimu podpory.");
 
-    /// <summary>Whom the SuperAdmin inside may switch to ("Vstoupit jako…")
+    /// <summary>Whom the support inside may switch to ("Vstoupit jako…")
     /// — as the school and the session's ticket allow.</summary>
     [HttpGet("api/support-sessions/current/users")]
     [Authorize]
@@ -62,7 +56,7 @@ public class SupportController(
         return await SupportAsPolicy.CandidatesAsync(db, session.School!, session);
     }
 
-    /// <summary>Switches whom the SuperAdmin is in the school as — another
+    /// <summary>Switches whom the support is in the school as — another
     /// user, another of the user's roles, or the admin (as the school
     /// allows, see <see cref="SupportAsPolicy"/>) — without
     /// leaving: the same session, a new token. The token held so far stops
@@ -125,7 +119,7 @@ public class SupportController(
                     SchoolId = session.SchoolId,
                     At = now,
                     Kind = SupportTicketEntryKind.Visit,
-                    AuthorName = session.SuperAdminUsername,
+                    AuthorName = session.OperatorName,
                     Text = session.Result,
                     SessionId = session.Id,
                 });
@@ -140,184 +134,10 @@ public class SupportController(
     /// leaving are logged with the session, but aren't changes in the
     /// school (the log's query spells it out for SQL).</summary>
     public static bool IsEnteringOrLeaving(string path) =>
-        path.StartsWith("/api/support-sessions") || path.StartsWith("/api/support-tickets")
-        || path.EndsWith("/support-sessions");
-
-    /// <summary>SuperAdmins are ordinary <see cref="User"/> rows (no school,
-    /// role SuperAdmin) with a <see cref="People.Person"/> for name and
-    /// contacts, like every other account.</summary>
-    [HttpGet("api/superadmins")]
-    [Authorize(Roles = "SuperAdmin")]
-    public async Task<ActionResult<IEnumerable<SuperAdminDto>>> GetSuperAdmins() =>
-        Ok((await db.Users
-                .Include(u => u.Person)
-                .Where(u => u.IsSuperAdmin && u.SchoolId == null)
-                .ToListAsync())
-            .Select(ToDto)
-            .OrderBy(d => d.Name));
-
-    [HttpPost("api/superadmins")]
-    [Authorize(Roles = "SuperAdmin")]
-    [AuditAction("Vytvořen superadmin")]
-    public async Task<ActionResult<SuperAdminDto>> AddSuperAdmin(CreateSuperAdminRequest request)
-    {
-        if (string.IsNullOrWhiteSpace(request.Username))
-        {
-            return this.FieldError("username", "Uživatelské jméno je povinné.");
-        }
-        if (string.IsNullOrWhiteSpace(request.Password) || request.Password.Length < 8)
-        {
-            return this.FieldError("password", "Heslo musí mít alespoň 8 znaků.");
-        }
-        var username = request.Username.Trim();
-        if (await db.Users.AnyAsync(u => u.SchoolId == null && u.Username == username))
-        {
-            return this.FieldError("username", "Uživatelské jméno už existuje.");
-        }
-
-        var user = new User
-        {
-            Username = username,
-            PasswordHash = "",
-            IsSuperAdmin = true,
-            SchoolId = null,
-            // Picked by someone else — the new SuperAdmin sets their own.
-            MustChangePassword = true,
-        };
-        user.PasswordHash = Hasher.HashPassword(user, request.Password);
-        db.Users.Add(user);
-        await db.SaveChangesAsync();
-        if (ContactError(request.Phone, request.Email) is { } contactError)
-        {
-            return contactError;
-        }
-        await ApplyPersonAsync(user, request.FirstName, request.LastName, request.Phone, request.Email);
-        await db.SaveChangesAsync();
-        return Ok(ToDto(user));
-    }
-
-    /// <summary>Name, contacts, username; password optional (a reset of
-    /// someone else's forces a change on their next login and signs them out).</summary>
-    [HttpPut("api/superadmins/{id:int}")]
-    [Authorize(Roles = "SuperAdmin")]
-    [AuditAction("Upraven superadmin")]
-    public async Task<ActionResult<SuperAdminDto>> UpdateSuperAdmin(int id, UpdateSuperAdminRequest request)
-    {
-        var user = await db.Users.Include(u => u.Person)
-            .FirstOrDefaultAsync(u => u.Id == id && u.IsSuperAdmin && u.SchoolId == null);
-        if (user is null)
-        {
-            return NotFound();
-        }
-        if (string.IsNullOrWhiteSpace(request.Username))
-        {
-            return this.FieldError("username", "Uživatelské jméno je povinné.");
-        }
-        var username = request.Username.Trim();
-        if (await db.Users.AnyAsync(u => u.Id != id && u.SchoolId == null && u.Username == username))
-        {
-            return this.FieldError("username", "Uživatelské jméno už existuje.");
-        }
-        var passwordChanged = !string.IsNullOrWhiteSpace(request.Password);
-        if (passwordChanged && request.Password!.Length < 8)
-        {
-            return this.FieldError("password", "Heslo musí mít alespoň 8 znaků.");
-        }
-
-        if (user.Username == BuiltInUsername && username != BuiltInUsername)
-        {
-            return this.FieldError("username", "Vestavěný účet superadmin nelze přejmenovat.");
-        }
-
-        user.Username = username;
-        if (ContactError(request.Phone, request.Email) is { } contactError)
-        {
-            return contactError;
-        }
-        await ApplyPersonAsync(user, request.FirstName, request.LastName, request.Phone, request.Email);
-        var isMe = id == CurrentUserId();
-        if (passwordChanged)
-        {
-            user.PasswordHash = Hasher.HashPassword(user, request.Password!);
-            user.MustChangePassword = !isMe;
-        }
-        await db.SaveChangesAsync();
-        if (passwordChanged && !isMe)
-        {
-            await refreshTokens.RevokeAllForUserAsync(user.Id);
-        }
-        return Ok(ToDto(user));
-    }
-
-    /// <summary>Never yourself, never the last one.</summary>
-    [HttpDelete("api/superadmins/{id:int}")]
-    [Authorize(Roles = "SuperAdmin")]
-    [AuditAction("Smazán superadmin")]
-    public async Task<IActionResult> DeleteSuperAdmin(int id)
-    {
-        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == id && u.IsSuperAdmin && u.SchoolId == null);
-        if (user is null)
-        {
-            return NotFound();
-        }
-        if (id == CurrentUserId())
-        {
-            return BadRequest("Nelze smazat vlastní účet.");
-        }
-        if (user.Username == BuiltInUsername)
-        {
-            return BadRequest("Vestavěný účet superadmin nelze smazat.");
-        }
-        if (await db.Users.CountAsync(u => u.IsSuperAdmin && u.SchoolId == null) <= 1)
-        {
-            return BadRequest("Poslední superadmin — nejdřív přidejte jiného.");
-        }
-
-        db.Persons.RemoveRange(db.Persons.Where(p => p.UserId == id));
-        db.Users.Remove(user);
-        await db.SaveChangesAsync();
-        return NoContent();
-    }
-
-    private BadRequestObjectResult? ContactError(string? phone, string? email) =>
-        !ContactFormats.TryPhone(phone, out _) ? this.FieldError("phone", ContactFormats.InvalidPhone)
-        : !ContactFormats.TryEmail(email, out _) ? this.FieldError("email", ContactFormats.InvalidEmail)
-        : null;
-
-    private async Task ApplyPersonAsync(User user, string? firstName, string? lastName, string? phone, string? email)
-    {
-        var person = await db.EnsurePersonAsync(user);
-        person.FirstName = firstName?.Trim() ?? "";
-        person.LastName = string.IsNullOrWhiteSpace(lastName) ? user.Username : lastName.Trim();
-        ContactFormats.TryPhone(phone, out var normalizedPhone);
-        ContactFormats.TryEmail(email, out var normalizedEmail);
-        person.Phone = normalizedPhone;
-        person.Email = normalizedEmail;
-        user.Person = person;
-    }
-
-    private static SuperAdminDto ToDto(User u) => new(
-        u.Id, u.Username, u.Person?.FirstName ?? "", u.Person?.LastName ?? u.Username,
-        PersonNames.Display(u), u.Person?.Phone, u.Person?.Email, u.Username == BuiltInUsername);
-
-    private int CurrentUserId() => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        path.StartsWith("/api/support-sessions") || path.EndsWith("/support-sessions");
 }
 
 /// <param name="Entry">The fragment's <c>entry</c>: the payload and its signature.</param>
 public record EnterSupportRequest(string? Entry);
 
 public record EndSupportSessionRequest(string? Result);
-
-/// <param name="BuiltIn">The seeded "superadmin" account — not deletable or renamable.</param>
-public record SuperAdminDto(
-    int Id, string Username, string FirstName, string LastName, string Name, string? Phone, string? Email,
-    bool BuiltIn);
-
-public record CreateSuperAdminRequest(
-    string Username, string Password, string? FirstName = null, string? LastName = null,
-    string? Phone = null, string? Email = null);
-
-/// <param name="Password">Empty = keep the current one.</param>
-public record UpdateSuperAdminRequest(
-    string Username, string? Password = null, string? FirstName = null, string? LastName = null,
-    string? Phone = null, string? Email = null);

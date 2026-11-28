@@ -8,10 +8,6 @@ namespace Soovioo.Api.Auth;
 public interface ICurrentSchoolContext
 {
     int? SchoolId { get; }
-
-    /// <summary>SuperAdmin accounts aren't tied to a school and bypass the
-    /// per-school query filters entirely (used for cross-school management).</summary>
-    bool IsSuperAdmin { get; }
 }
 
 public class HttpCurrentSchoolContext(IHttpContextAccessor accessor) : ICurrentSchoolContext
@@ -24,7 +20,4 @@ public class HttpCurrentSchoolContext(IHttpContextAccessor accessor) : ICurrentS
             return int.TryParse(value, out var id) ? id : null;
         }
     }
-
-    public bool IsSuperAdmin =>
-        accessor.HttpContext?.User.IsInRole(nameof(UserRole.SuperAdmin)) ?? false;
 }

@@ -13,45 +13,28 @@ namespace Soovioo.Api.Tests.Support;
 
 public class SupportControllerTests
 {
-    // SuperAdmin requests bypass the tenant filters, same as in production.
     private static AppDbContext NewDb() =>
         new(
             new DbContextOptionsBuilder<AppDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options,
-            new FakeCurrentSchoolContext(null, isSuperAdmin: true));
+            new FakeCurrentSchoolContext(null));
 
     private static SupportSessionService Sessions(AppDbContext db) => AuthTestServices.SupportSessions(db);
 
-    private static SupportController As(AppDbContext db, User user) =>
-        new(db, Sessions(db), AuthTestServices.RefreshTokens(db), TimeProvider.System)
-        {
-            ControllerContext = new ControllerContext
-            {
-                HttpContext = new DefaultHttpContext
-                {
-                    User = new ClaimsPrincipal(new ClaimsIdentity([
-                        new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
-                        new Claim(ClaimTypes.Role, user.ActiveRole?.Kind.ToString() ?? nameof(UserRole.SuperAdmin)),
-            new Claim(PermissionAccess.RoleIdClaim, user.ActiveRole?.Id.ToString() ?? ""),
-                    ])),
-                },
-            },
-        };
-
     /// <summary>A support session started for a ticket, as entering it does.</summary>
-    private static async Task<SupportSession> EnterAsync(AppDbContext db, User superAdmin, School school)
+    private static async Task<SupportSession> EnterAsync(AppDbContext db, User carrier, School school)
     {
         var session = new SupportSession
         {
-            SuperAdminUserId = superAdmin.Id, SuperAdminUsername = "Jana Operátorka", SchoolId = school.Id,
+            CarrierUserId = carrier.Id, OperatorName = "Jana Operátorka", SchoolId = school.Id,
             School = school, TicketId = 3, TicketTitle = "Rozvrh",
         };
         await Sessions(db).StartAsync(session);
         return session;
     }
 
-    private static async Task<User> SuperAdminAsync(AppDbContext db, string username = "superadmin")
+    private static async Task<User> CarrierAsync(AppDbContext db)
     {
-        var user = new User { Username = username, PasswordHash = "x", IsSuperAdmin = true, SchoolId = null };
+        var user = new User { Username = SupportCarrier.Username, PasswordHash = "", SchoolId = null };
         db.Users.Add(user);
         await db.SaveChangesAsync();
         return user;
@@ -61,7 +44,7 @@ public class SupportControllerTests
     public async Task EnteringGivesAnAdminTokenAndTheCookieRefreshesOnlyThatSchool()
     {
         using var db = NewDb();
-        var superAdmin = await SuperAdminAsync(db);
+        var carrier = await CarrierAsync(db);
         var school = new School
         {
             Name = "ZŠ Test", Slug = "test", SupportAccess = SupportAccess.Always, SupportAs = SupportAsScope.Admin,
@@ -70,7 +53,7 @@ public class SupportControllerTests
         db.Schools.Add(school);
         await db.SaveChangesAsync();
 
-        var session = await EnterAsync(db, superAdmin, school);
+        var session = await EnterAsync(db, carrier, school);
 
         // On the school's page — anonymous there.
         var http = new DefaultHttpContext();
@@ -78,7 +61,7 @@ public class SupportControllerTests
         Assert.NotNull(login);
         var redeemAudit = Soovioo.Api.Audit.AuditContext.Of(http);
         Assert.Equal(school.Id, redeemAudit.SchoolId);
-        Assert.Equal(superAdmin.Id, redeemAudit.UserId);
+        Assert.Equal(carrier.Id, redeemAudit.UserId);
         Assert.Equal("Jana Operátorka", redeemAudit.SupportBy);
         var claims = new JwtSecurityTokenHandler().ReadJwtToken(login!.Token).Claims.ToList();
         Assert.Contains(claims, c => c.Type == ClaimTypes.Role && c.Value == "Staff");
@@ -105,80 +88,6 @@ public class SupportControllerTests
         var sessionId = db.SupportSessions.IgnoreQueryFilters().Single().Id;
         Assert.NotNull(await Sessions(db).RefreshAsync(RefreshRequest(), "test", sessionId));
         Assert.Null(await Sessions(db).RefreshAsync(RefreshRequest(), "test", sessionId + 1));
-    }
-
-    [Fact]
-    public async Task SuperAdminCanBeAddedButNotSelfOrLastDeleted()
-    {
-        using var db = NewDb();
-        var me = await SuperAdminAsync(db);
-        var controller = As(db, me);
-
-        Assert.IsType<BadRequestObjectResult>(await controller.DeleteSuperAdmin(me.Id));
-
-        var added = Assert.IsType<SuperAdminDto>(Assert.IsType<OkObjectResult>(
-            (await controller.AddSuperAdmin(new CreateSuperAdminRequest(
-                "druhy", "heslo1234", "Jana", "Nová", "777 123 456", "jana@soovioo.cz"))).Result).Value);
-        Assert.True(db.Users.Single(u => u.Id == added.Id).MustChangePassword);
-        // A SuperAdmin is an ordinary account with a Person like everyone else.
-        Assert.Equal("Jana Nová", added.Name);
-        var person = db.Persons.Single(p => p.UserId == added.Id);
-        Assert.Equal("jana@soovioo.cz", person.Email);
-
-        var updated = Assert.IsType<SuperAdminDto>(Assert.IsType<OkObjectResult>(
-            (await controller.UpdateSuperAdmin(added.Id, new UpdateSuperAdminRequest(
-                "druha", FirstName: "Jana", LastName: "Malá"))).Result).Value);
-        Assert.Equal("druha", updated.Username);
-        Assert.Equal("Jana Malá", updated.Name);
-
-        Assert.IsType<NoContentResult>(await controller.DeleteSuperAdmin(added.Id));
-        Assert.Single(db.Users);
-    }
-
-    [Fact]
-    public async Task BuiltInSuperAdminCannotBeDeletedOrRenamedByAnotherSuperAdmin()
-    {
-        using var db = NewDb();
-        var builtIn = await SuperAdminAsync(db, SupportController.BuiltInUsername);
-        var other = await SuperAdminAsync(db, "druhy");
-        var controller = As(db, other);
-
-        var delete = await controller.DeleteSuperAdmin(builtIn.Id);
-        var rename = await controller.UpdateSuperAdmin(builtIn.Id, new UpdateSuperAdminRequest("prejmenovany"));
-
-        Assert.IsType<BadRequestObjectResult>(delete);
-        Assert.IsType<BadRequestObjectResult>(rename.Result);
-        Assert.Equal(SupportController.BuiltInUsername, db.Users.Single(u => u.Id == builtIn.Id).Username);
-        // Editing its name/contacts is still fine.
-        Assert.IsType<OkObjectResult>((await controller.UpdateSuperAdmin(
-            builtIn.Id, new UpdateSuperAdminRequest(SupportController.BuiltInUsername, FirstName: "Hlavní"))).Result);
-    }
-
-    [Theory]
-    [InlineData(null, false, true)]          // e.g. GET /api/students — [Authorize] only
-    [InlineData("Teacher,Admin", false, true)]
-    [InlineData("SuperAdmin", false, false)]
-    [InlineData(null, true, false)]          // [AllowSuperAdmin]
-    public void SuperAdminOnlyReachesEndpointsMeantForIt(string? roles, bool allowSuperAdmin, bool forbidden)
-    {
-        var metadata = new List<object> { new Microsoft.AspNetCore.Authorization.AuthorizeAttribute { Roles = roles } };
-        if (allowSuperAdmin)
-        {
-            metadata.Add(new AllowSuperAdminAttribute());
-        }
-        var http = new DefaultHttpContext
-        {
-            User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Role, "SuperAdmin")], "Test")),
-        };
-        var context = new Microsoft.AspNetCore.Mvc.Filters.AuthorizationFilterContext(
-            new Microsoft.AspNetCore.Mvc.ActionContext(
-                http, new Microsoft.AspNetCore.Routing.RouteData(),
-                new Microsoft.AspNetCore.Mvc.Abstractions.ActionDescriptor { EndpointMetadata = metadata }),
-            []);
-
-        new SuperAdminScopeFilter().OnAuthorization(context);
-
-        Assert.Equal(forbidden, context.Result is ForbidResult);
     }
 
     [Theory]

@@ -36,7 +36,7 @@ export type SessionChange =
   /** Support mode: now as another of the school's users, or its admin. */
   | { kind: 'supportAs'; as: string };
 
-/** Support mode ended by someone else (the school, another SuperAdmin):
+/** Support mode ended by someone else (the school, the backoffice):
  * who, when and why (Markdown) — the API says so with the 401. */
 export interface SupportSessionEnded {
   at: string;
@@ -65,7 +65,7 @@ export class AuthApiService {
    * the same session. */
   readonly tokenChanged$ = this.tokenChangedSubject.asObservable();
   /** Set once this tab's support mode was ended by someone else — it stays
-   * until the SuperAdmin confirms it. */
+   * until the support confirms it. */
   readonly supportEnded = signal<SupportSessionEnded | null>(null);
 
   login(request: LoginRequest): Observable<LoginResponse> {
@@ -211,7 +211,7 @@ export class AuthApiService {
   }
 
   /** Role claim from the stored JWT: the active role's kind (`Staff`,
-   * `Parent`, `Student`) or `SuperAdmin`; null if not logged in. */
+   * `Parent`, `Student`); null if not logged in. */
   getRole(): string | null {
     return this.getClaim(
       'http://schemas.microsoft.com/ws/2008/06/identity/claims/role',
@@ -247,7 +247,7 @@ export class AuthApiService {
     }
   }
 
-  /** The active role (`roleId`/`roleName` claims); null for SuperAdmin. */
+  /** The active role (`roleId`/`roleName` claims). */
   getActiveRole(): { id: number; name: string } | null {
     const id = Number(this.getClaim('roleId'));
     return id ? { id, name: this.getClaim('roleName') ?? '' } : null;
@@ -292,18 +292,18 @@ export class AuthApiService {
   }
 
   /** ZŠ/SŠ of the user's school (`schoolType` claim) — drives "žák" vs.
-   * "student" in the UI, see `localizeStudentTerm`. Null for SuperAdmin. */
+   * "student" in the UI, see `localizeStudentTerm`. */
   getSchoolType(): SchoolType | null {
     const value = this.getClaim('schoolType');
     return value === 'Elementary' || value === 'Secondary' ? value : null;
   }
 
-  /** The name of the user's school (`schoolName` claim), null for SuperAdmin. */
+  /** The name of the user's school (`schoolName` claim). */
   getSchoolName(): string | null {
     return this.getClaim('schoolName');
   }
 
-  /** Set while a SuperAdmin acts in a school in support mode (token from
+  /** Set while the support acts in a school in support mode (token from
    * `SupportApiService.redeem`): who, which school, and as whom when
    * entered as one of its users ("učitel Jan Novák"; null = as its admin). */
   getSupportInfo(): {
@@ -413,11 +413,6 @@ export class AuthApiService {
   /** Administrace in full: people, accounts, roles, the school's settings. */
   isAdmin(): boolean {
     return this.can('Administration');
-  }
-
-  /** True for SuperAdmin — manages schools themselves, not any one school's data. */
-  isSuperAdmin(): boolean {
-    return this.getRole() === 'SuperAdmin';
   }
 
   isParent(): boolean {

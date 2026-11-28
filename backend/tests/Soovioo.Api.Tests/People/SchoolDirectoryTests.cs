@@ -28,7 +28,7 @@ public class SchoolDirectoryTests
                 {
                     User = new ClaimsPrincipal(new ClaimsIdentity([
                         new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
-                        new Claim(ClaimTypes.Role, user.ActiveRole?.Kind.ToString() ?? nameof(UserRole.SuperAdmin)),
+                        new Claim(ClaimTypes.Role, user.ActiveRole?.Kind.ToString() ?? ""),
                         new Claim(PermissionAccess.RoleIdClaim, user.ActiveRole?.Id.ToString() ?? ""),
                     ])),
                 },

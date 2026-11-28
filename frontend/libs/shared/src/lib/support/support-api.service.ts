@@ -4,7 +4,6 @@ import { Observable } from 'rxjs';
 import { API_BASE_URL } from '../api-base-url.token';
 import { LoginResponse } from '../auth/login-response.model';
 import {
-  CreateSuperAdminRequest,
   SchoolSupport,
   SupportAccess,
   SupportAsScope,
@@ -15,11 +14,9 @@ import {
   SupportTicketDetail,
   SupportTicketSummary,
   SupportTimeCategory,
-  SuperAdmin,
-  UpdateSuperAdminRequest,
 } from './support.model';
 
-/** SuperAdmin support mode and SuperAdmin accounts — see SupportController;
+/** Support mode — see SupportController;
  * the school's support tickets (kept in the backoffice) —
  * SupportTicketsController; the school's policy — SupportPolicyController. */
 @Injectable({ providedIn: 'root' })
@@ -268,7 +265,7 @@ export class SupportApiService {
     return `${this.baseUrl}/api/my-school/support-tickets/${ticketId}/access/${keyId}`;
   }
 
-  /** Inside the school: whom the SuperAdmin may switch to. */
+  /** Inside the school: whom the support may switch to. */
   getSessionUsers(): Observable<SupportAsUser[]> {
     return this.http.get<SupportAsUser[]>(
       `${this.baseUrl}/api/support-sessions/current/users`,
@@ -304,31 +301,5 @@ export class SupportApiService {
       { result: result ?? null },
       options,
     );
-  }
-
-  getSuperAdmins(): Observable<SuperAdmin[]> {
-    return this.http.get<SuperAdmin[]>(`${this.baseUrl}/api/superadmins`);
-  }
-
-  addSuperAdmin(request: CreateSuperAdminRequest): Observable<SuperAdmin> {
-    return this.http.post<SuperAdmin>(
-      `${this.baseUrl}/api/superadmins`,
-      request,
-    );
-  }
-
-  updateSuperAdmin(
-    id: number,
-    request: UpdateSuperAdminRequest,
-  ): Observable<SuperAdmin> {
-    return this.http.put<SuperAdmin>(
-      `${this.baseUrl}/api/superadmins/${id}`,
-      request,
-    );
-  }
-
-  /** Rejected for yourself and for the last SuperAdmin. */
-  deleteSuperAdmin(id: number): Observable<void> {
-    return this.http.delete<void>(`${this.baseUrl}/api/superadmins/${id}`);
   }
 }

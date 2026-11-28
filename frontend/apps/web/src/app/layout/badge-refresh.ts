@@ -6,7 +6,7 @@ import { filter, interval, merge } from 'rxjs';
 import { LiveService } from '../live.service';
 import { UnreadCountsService } from '../unread-counts.service';
 
-/** Sidebar "Zprávy" badge and the bell (a SuperAdmin's "Zpětná vazba"):
+/** Sidebar "Zprávy" badge and the bell:
  * whenever the live connection says they changed — and while it isn't
  * connected, on every navigation and once a minute while someone stays on
  * one page. Call from a constructor. */

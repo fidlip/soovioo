@@ -31,11 +31,7 @@ public class JwtTokenFactory(IOptions<JwtOptions> jwtOptions)
             new(ClaimTypes.Name, user.Username),
             new("mustChangePassword", user.MustChangePassword ? "true" : "false"),
         };
-        if (user.IsSuperAdmin || user.ActiveRole is null)
-        {
-            claims.Add(new Claim(ClaimTypes.Role, nameof(UserRole.SuperAdmin)));
-        }
-        else
+        if (user.ActiveRole is not null)
         {
             claims.AddRange(RoleClaims(user.ActiveRole, user.Roles, permissions));
         }
@@ -52,7 +48,7 @@ public class JwtTokenFactory(IOptions<JwtOptions> jwtOptions)
         return Write(claims, DateTime.UtcNow.AddMinutes(15));
     }
 
-    /// <summary>Support mode: the SuperAdmin acts as an Admin of
+    /// <summary>Support mode: the backoffice's operator acts as an Admin of
     /// <paramref name="school"/> (role and schoolId claims as for a real
     /// admin, so every tenant filter and role check applies unchanged), with
     /// the support claims marking who's behind it. 15 minutes, renewed via
@@ -62,7 +58,7 @@ public class JwtTokenFactory(IOptions<JwtOptions> jwtOptions)
     /// "my messages" work — in <paramref name="role"/>, one of
     /// <paramref name="roles"/>; <paramref name="asName"/> says who for the banner.</param>
     public (string Token, DateTimeOffset ExpiresAt) CreateSupportToken(
-        User superAdmin, School school, Role role, IReadOnlyDictionary<Permission, PermissionScope> permissions,
+        User carrier, School school, Role role, IReadOnlyDictionary<Permission, PermissionScope> permissions,
         int sessionId, DateTimeOffset? sessionExpiresAt = null,
         User? asUser = null, IReadOnlyList<Role>? roles = null, string? asName = null, string? byName = null)
     {
@@ -73,7 +69,7 @@ public class JwtTokenFactory(IOptions<JwtOptions> jwtOptions)
         {
             expires = end.UtcDateTime;
         }
-        var user = asUser ?? superAdmin;
+        var user = asUser ?? carrier;
         var claims = new List<Claim>
         {
             new(ClaimTypes.NameIdentifier, user.Id.ToString()),
@@ -82,8 +78,8 @@ public class JwtTokenFactory(IOptions<JwtOptions> jwtOptions)
             new("schoolId", school.Id.ToString()),
             new("schoolType", school.Type.ToString()),
             new(Support.SupportClaims.SessionId, sessionId.ToString()),
-            new(Support.SupportClaims.By, byName ?? superAdmin.Username),
-            new(Support.SupportClaims.SuperAdminId, superAdmin.Id.ToString()),
+            new(Support.SupportClaims.By, byName ?? carrier.Username),
+            new(Support.SupportClaims.CarrierId, carrier.Id.ToString()),
             new(Support.SupportClaims.SchoolName, school.Name),
         };
         if (asUser is not null)

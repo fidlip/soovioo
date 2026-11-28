@@ -1,6 +1,6 @@
 namespace Soovioo.Api.Audit;
 
-/// <summary>The entry goes only to the SuperAdmin's log, without the payload:
+/// <summary>The entry goes to no school's log, without the payload:
 /// the endpoint concerns the user's accounts at other schools, which isn't
 /// the business of the school whose token made the request.</summary>
 [AttributeUsage(AttributeTargets.Method)]

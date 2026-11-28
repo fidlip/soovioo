@@ -85,7 +85,7 @@ export const appConfig: ApplicationConfig = {
     // memory, so every page load first restores it from that cookie —
     // before the router's auth guard looks at isLoggedIn().
     { provide: AUTH_REFRESH_VIA_COOKIE, useValue: true },
-    // Lets a SuperAdmin's support-mode session survive reloads of the
+    // Lets the support's support-mode session survive reloads of the
     // school's page (see SupportSessionService on the backend).
     {
       provide: CURRENT_SCHOOL_SLUG,

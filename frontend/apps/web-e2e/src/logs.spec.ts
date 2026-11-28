@@ -31,10 +31,6 @@ test('school admin sees their own login in Logy, password masked', async ({
     .filter({ hasNotText: 'Odhlášení' })
     .first();
   await expect(row).toBeVisible();
-  // SuperAdmin-only column.
-  await expect(page.getByRole('columnheader', { name: 'Škola' })).toHaveCount(
-    0,
-  );
 
   await row.getByRole('button', { name: 'Zobrazit detail' }).click();
   await expect(page.getByText('"password": "***"')).toBeVisible();

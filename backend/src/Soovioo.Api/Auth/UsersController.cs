@@ -1,15 +1,12 @@
 using System.Security.Claims;
-using System.Security.Cryptography;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
 using Soovioo.Api.Audit;
 using Soovioo.Api.Common;
 using Soovioo.Api.Data;
-using Soovioo.Api.Email;
 using Soovioo.Api.Evidence;
 using Soovioo.Api.People;
 
@@ -23,10 +20,9 @@ namespace Soovioo.Api.Auth;
 public class UsersController(
     AppDbContext db,
     ICurrentSchoolContext currentSchool,
-    IEmailSender emailSender,
-    IOptions<AppLinkOptions> appLinkOptions,
-    RefreshTokenService refreshTokens,
-    ILogger<UsersController> logger) : ControllerBase
+    UserInvitations invitations,
+    Notifications.Notifier notifier,
+    RefreshTokenService refreshTokens) : ControllerBase
 {
     private static readonly PasswordHasher<User> Hasher = new();
 
@@ -106,7 +102,9 @@ public class UsersController(
         person.UserId = user.Id;
         await db.SaveChangesAsync();
 
-        var invite = hasEmail ? await TrySendInviteAsync(user) : (InviteOutcome?)null;
+        var invite = hasEmail
+            ? await invitations.TrySendAsync(user)
+            : (InviteOutcome?)null;
         var dto = ToDto(user, person.Student?.Id) with { Invite = invite?.ToString() };
         return CreatedAtAction(nameof(GetUsers), new { id = user.Id }, dto);
     }
@@ -161,6 +159,8 @@ public class UsersController(
         // Keep the active role when it survived the edit, otherwise fall
         // back to the first remaining one (ParseRolesAsync sorts them).
         var activeRole = roles.FirstOrDefault(r => r.Id == user.ActiveRoleId) ?? roles[0];
+        var rolesBefore = user.Roles.ToList();
+        await notifier.RolesChangedAsync(user.SchoolId!.Value, user.Id, rolesBefore, roles);
         user.Roles.Clear();
         user.Roles.AddRange(roles);
         user.ActiveRole = activeRole;
@@ -272,68 +272,14 @@ public class UsersController(
             return BadRequest("Uživatel nemá vyplněný e-mail.");
         }
 
-        if (!InvitesConfigured(appLinkOptions.Value))
+        if (!invitations.Configured)
         {
             return StatusCode(StatusCodes.Status503ServiceUnavailable,
                 "E-mailové pozvánky nejsou v tomhle prostředí nakonfigurované.");
         }
 
-        await SendInviteEmailAsync(user);
+        await invitations.SendAsync(user);
         return NoContent();
-    }
-
-    /// <summary>The automatic invite of <see cref="AddUser"/> — like
-    /// <see cref="SendInvite"/>, but reports a missing configuration or a
-    /// failed send instead of failing the request.</summary>
-    private async Task<InviteOutcome> TrySendInviteAsync(User user)
-    {
-        if (!InvitesConfigured(appLinkOptions.Value))
-        {
-            return InviteOutcome.NotConfigured;
-        }
-
-        try
-        {
-            await SendInviteEmailAsync(user);
-            return InviteOutcome.Sent;
-        }
-        catch (Exception ex)
-        {
-            logger.LogWarning(ex, "Automatic invite for new user {UserId} wasn't sent.", user.Id);
-            return InviteOutcome.Failed;
-        }
-    }
-
-    private static bool InvitesConfigured(AppLinkOptions options) =>
-        options.PathBasedTenant
-            ? !string.IsNullOrWhiteSpace(options.FrontendBaseUrl)
-            : !string.IsNullOrWhiteSpace(options.MainDomain);
-
-    /// <summary>New 7-day <see cref="User.InvitationToken"/> + the e-mail
-    /// with its link. Caller checks the e-mail and configuration first.</summary>
-    private async Task SendInviteEmailAsync(User user)
-    {
-        var school = await db.Schools.FirstAsync(s => s.Id == currentSchool.SchoolId);
-
-        user.InvitationToken = GenerateToken();
-        user.InvitationTokenExpiresAt = DateTimeOffset.UtcNow.AddDays(7);
-        await db.SaveChangesAsync();
-
-        var link = BuildInviteLink(appLinkOptions.Value, school.Slug, user.InvitationToken);
-        var subject = $"Pozvánka do Soovioo — {school.Name}";
-        var body = $"""
-            <p>Dobrý den,</p>
-            <p>byl(a) jste přihlášen(a) do školního systému Soovioo pro školu <strong>{school.Name}</strong>.
-            Pro nastavení vlastního hesla a přihlášení klikněte na odkaz níže:</p>
-            <p><a href="{link}">{link}</a></p>
-            <p>Odkaz je platný 7 dní.</p>
-            """;
-        await emailSender.SendAsync(user.Person!.Email!, subject, body);
-    }
-
-    private static string BuildInviteLink(AppLinkOptions options, string schoolSlug, string token)
-    {
-        return $"{options.SchoolOrigin(schoolSlug)}/accept-invite?token={Uri.EscapeDataString(token)}";
     }
 
     /// <summary>The school's roles, built-in ones first (Admin, Teacher,
@@ -369,8 +315,6 @@ public class UsersController(
             PersonNames.Display(user), user.ActiveRoleId, RoleRefDto.ListOf(user.Roles),
             user.Person?.Phone, user.Person?.Email, studentId,
             DeactivatedAt: user.DeactivatedAt, PersonId: user.Person?.Id, LeftAt: user.LeftAt);
-
-    private static string GenerateToken() => Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
 
     /// <summary>True if <paramref name="userId"/> is the only Admin left for
     /// the current school — deleting/demoting them would leave the school
@@ -446,12 +390,3 @@ public record UserDto(
     DateTimeOffset? DeactivatedAt = null,
     int? PersonId = null,
     DateOnly? LeftAt = null);
-
-public enum InviteOutcome
-{
-    Sent,
-    /// <summary>No App link configuration (the 503 of SendInvite).</summary>
-    NotConfigured,
-    /// <summary>The e-mail couldn't be sent (SMTP missing or down).</summary>
-    Failed,
-}

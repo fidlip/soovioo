@@ -4,27 +4,6 @@
 
 <p-card header="Změny a přihlášení" styleClass="mb-6">
   <div class="mb-3 flex flex-wrap items-end gap-3">
-    @if (isSuperAdmin) {
-    <app-float-field label="Škola" for="filterSchool">
-      <p-select
-        ariaLabel="Škola"
-        inputId="filterSchool"
-        [options]="schoolOptions()"
-        optionLabel="name"
-        optionValue="id"
-        [(ngModel)]="filterSchoolId"
-        (ngModelChange)="onSchoolChange()"
-        [showClear]="true"
-        [filter]="true"
-        name="filterSchool"
-        appendTo="body"
-        styleClass="w-56"
-      />
-    </app-float-field>
-    }
-    <!-- A school's admin always gets the field (options arrive with the
-    first page), so it doesn't pop in and shove the filter bar around. -->
-    @if (!isSuperAdmin || classOptions().length > 0) {
     <app-float-field label="Třída" for="filterClass">
       <p-select
         ariaLabel="Třída"
@@ -40,7 +19,6 @@
         styleClass="w-44"
       />
     </app-float-field>
-    }
     <app-float-field label="Uživatel" for="filterUser">
       <p-select
         ariaLabel="Uživatel"
@@ -143,9 +121,6 @@
 
       <ng-template #headerCells>
         <th class="px-4 py-3 font-semibold">Čas</th>
-        @if (isSuperAdmin) {
-        <th class="px-4 py-3 font-semibold">Škola</th>
-        }
         <th class="px-4 py-3 font-semibold">Akce</th>
         <th class="px-4 py-3 font-semibold">Výsledek</th>
         <th class="w-10 px-4 py-3"></th>
@@ -155,11 +130,6 @@
         <td class="whitespace-nowrap px-4 py-2 align-middle text-surface-500">
           {{ entry.at | dateFormat: 'timeWithSeconds' }}
         </td>
-        @if (isSuperAdmin) {
-        <td class="px-4 py-2 align-middle text-surface-500">
-          {{ entry.schoolName ?? '—' }}
-        </td>
-        }
         <td class="px-4 py-2 align-middle">
           <ng-container
             *ngTemplateOutlet="actionCell; context: { $implicit: entry }"
@@ -186,11 +156,6 @@
             <ng-container
               *ngTemplateOutlet="actionCell; context: { $implicit: entry }"
             />
-            @if (isSuperAdmin && entry.schoolName) {
-            <span class="block text-xs text-surface-500"
-              >{{ entry.schoolName }}</span
-            >
-            }
           </span>
           <ng-container
             *ngTemplateOutlet="statusTag; context: { $implicit: entry }"
