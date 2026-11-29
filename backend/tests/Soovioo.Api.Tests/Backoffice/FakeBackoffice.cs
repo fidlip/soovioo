@@ -21,6 +21,17 @@ internal class FakeBackoffice : IBackofficeClient
 
     public List<(HttpRequestMessage Request, string Body)> Sent { get; } = [];
 
+    public int SecretRotations { get; private set; }
+
+    /// <summary>What <see cref="RotateSecretAsync"/> does; by default the previous secret works a day.</summary>
+    public Func<DateTimeOffset> RotateSecret { get; set; } = () => new DateTimeOffset(2026, 11, 30, 10, 0, 0, TimeSpan.Zero);
+
+    public Task<DateTimeOffset> RotateSecretAsync(CancellationToken cancellationToken = default)
+    {
+        SecretRotations++;
+        return Task.FromResult(RotateSecret());
+    }
+
     public static FakeBackoffice Answering(HttpStatusCode status, string body = "") => new()
     {
         Respond = _ => new HttpResponseMessage(status)

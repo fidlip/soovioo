@@ -525,6 +525,29 @@ namespace Soovioo.Api.Migrations
                     b.ToTable("Users");
                 });
 
+            modelBuilder.Entity("Soovioo.Api.Backoffice.BackofficeCredential", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ConfiguredSecretHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset>("RotatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Secret")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("BackofficeCredentials");
+                });
+
             modelBuilder.Entity("Soovioo.Api.Backoffice.OutboxEvent", b =>
                 {
                     b.Property<Guid>("Id")

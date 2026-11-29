@@ -17,8 +17,10 @@ public class BackofficeClientTests
         Secret = "instance-secret",
     };
 
+    private readonly SecretStore secrets = new();
+
     private BackofficeClient Client(BackofficeOptions? options = null) =>
-        new(new HttpClient(backoffice), Options.Create(options ?? Connected), clock);
+        new(new HttpClient(backoffice), Options.Create(options ?? Connected), clock, secrets);
 
     [Fact]
     public async Task ARequestGoesWithTheInstancesTokenAndProtocolVersion()
@@ -73,6 +75,50 @@ public class BackofficeClientTests
         Assert.Equal(HttpStatusCode.Forbidden, error.StatusCode);
     }
 
+    [Fact]
+    public async Task ARotatedSecretIsUsedAtOnceAndKeptWithWhatWasConfigured()
+    {
+        var client = Client();
+
+        var previousValidUntil = await client.RotateSecretAsync();
+        backoffice.RejectToken = "token-1";
+        await client.SendAsync(HttpMethod.Get, "a");
+
+        Assert.Equal(new DateTimeOffset(2026, 11, 20, 10, 0, 0, TimeSpan.Zero), previousValidUntil);
+        Assert.Equal("Bearer token-1", backoffice.Received[1].Request.Headers.Authorization!.ToString());
+        Assert.Contains("client_secret=rotated-1", backoffice.Received[^2].Body);
+        Assert.Equal("rotated-1", secrets.Stored!.Secret);
+        Assert.Equal(BackofficeSecretStore.Hash("instance-secret"), secrets.Stored.ConfiguredSecretHash);
+    }
+
+    [Fact]
+    public async Task AKeptSecretIsUsedAfterARestartUntilTheConfiguredOneChanges()
+    {
+        await Client().RotateSecretAsync();
+
+        await Client().SendAsync(HttpMethod.Get, "a");
+        await Client(new BackofficeOptions
+        {
+            BaseUrl = Connected.BaseUrl, InstanceId = Connected.InstanceId, Secret = "from-the-operator",
+        }).SendAsync(HttpMethod.Get, "b");
+
+        var secretsSent = backoffice.Received.Where(r => r.Request.RequestUri!.AbsolutePath == "/oauth/token")
+            .Select(r => r.Body.Split("client_secret=")[1]).ToList();
+        Assert.Equal(["instance-secret", "rotated-1", "from-the-operator"], secretsSent);
+    }
+
+    [Fact]
+    public async Task ASecretTheBackofficeDidNotIssueIsAnHttpErrorAndChangesNothing()
+    {
+        backoffice.RotateStatus = HttpStatusCode.Conflict;
+        var client = Client();
+
+        var error = await Assert.ThrowsAsync<HttpRequestException>(() => client.RotateSecretAsync());
+
+        Assert.Equal(HttpStatusCode.Conflict, error.StatusCode);
+        Assert.Null(secrets.Stored);
+    }
+
     [Theory]
     [InlineData(null, "s")]
     [InlineData("http://backoffice.test", null)]
@@ -91,6 +137,8 @@ public class BackofficeClientTests
         public int TokensIssued { get; private set; }
         public HttpStatusCode TokenStatus { get; set; } = HttpStatusCode.OK;
         public string? RejectToken { get; set; }
+        public HttpStatusCode RotateStatus { get; set; } = HttpStatusCode.OK;
+        public int SecretsRotated { get; private set; }
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
@@ -104,14 +152,38 @@ public class BackofficeClientTests
                 TokensIssued++;
                 return Json($$"""{"access_token":"token-{{TokensIssued}}","token_type":"Bearer","expires_in":600}""");
             }
-            return request.Headers.Authorization?.Parameter == RejectToken
-                ? new HttpResponseMessage(HttpStatusCode.Unauthorized)
-                : Json("{}");
+            if (request.Headers.Authorization?.Parameter == RejectToken)
+            {
+                return new HttpResponseMessage(HttpStatusCode.Unauthorized);
+            }
+            if (request.RequestUri.AbsolutePath == "/instance-api/v1/credentials/rotate")
+            {
+                if (RotateStatus != HttpStatusCode.OK)
+                {
+                    return new HttpResponseMessage(RotateStatus) { Content = new StringContent("{}") };
+                }
+                SecretsRotated++;
+                return Json($$"""{"clientSecret":"rotated-{{SecretsRotated}}","previousValidUntil":"2026-11-20T10:00:00+00:00"}""");
+            }
+            return Json("{}");
         }
 
         private static HttpResponseMessage Json(string body) => new(HttpStatusCode.OK)
         {
             Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json"),
         };
+    }
+
+    private class SecretStore : IBackofficeSecretStore
+    {
+        public BackofficeCredential? Stored { get; private set; }
+
+        public Task<BackofficeCredential?> LoadAsync(CancellationToken cancellationToken) => Task.FromResult(Stored);
+
+        public Task SaveAsync(string secret, string configuredSecretHash, DateTimeOffset rotatedAt, CancellationToken cancellationToken)
+        {
+            Stored = new BackofficeCredential { Secret = secret, ConfiguredSecretHash = configuredSecretHash, RotatedAt = rotatedAt };
+            return Task.CompletedTask;
+        }
     }
 }
