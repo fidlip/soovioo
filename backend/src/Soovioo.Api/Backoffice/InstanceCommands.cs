@@ -48,6 +48,7 @@ public class InstanceCommandProcessor(
     SchoolCommands? schools = null)
 {
     public const string Issuer = "soovioo-backoffice";
+    public const string RotateSecret = "RotateSecret";
     public const string CommandIdClaim = "command_id";
 
     public async Task<CommandAnswer> ProcessAsync(Guid id, string? authorization, string body, CancellationToken cancellationToken = default)
@@ -122,6 +123,7 @@ public class InstanceCommandProcessor(
         "UpdateSchool" => UpdateSchoolAsync(payload),
         "DeleteSchool" => DeleteSchoolAsync(payload),
         "SchoolPlanChanged" => Task.FromResult(SchoolPlanChanged(payload)),
+        RotateSecret => RotateSecretAsync(),
         Support.SupportTicketChanges.Command when ticketChanges is not null => ticketChanges.HandleAsync(payload),
         Support.SupportKeys.RequestCommand when supportKeys is not null => supportKeys.ReceiveAsync(payload),
         Support.SupportKeys.ChallengeCommand when supportKeys is not null => supportKeys.ChallengeAsync(payload),
@@ -170,6 +172,23 @@ public class InstanceCommandProcessor(
             SchoolDeletion.Result.HasUsers => CommandAnswer.Refused(SchoolDeletion.HasUsersMessage),
             _ => CommandAnswer.Ok(new { schoolId }),
         };
+    }
+
+    /// <summary><c>{}</c> → <c>{ previousValidUntil }</c>: the instance gets a new secret
+    /// from the backoffice itself.</summary>
+    private async Task<CommandAnswer> RotateSecretAsync()
+    {
+        try
+        {
+            return CommandAnswer.Ok(new { previousValidUntil = await backoffice.RotateSecretAsync() });
+        }
+        catch (HttpRequestException ex)
+        {
+            logger.LogWarning(ex, "The instance's secret wasn't rotated.");
+            return CommandAnswer.Refused(ex.StatusCode is { } status
+                ? $"Backoffice nový secret nevydala ({(int)status})."
+                : "Backoffice se nepodařilo zastihnout.");
+        }
     }
 
     private CommandAnswer SchoolPlanChanged(JsonElement payload)

@@ -77,7 +77,8 @@ builder.Services.Configure<Soovioo.Api.Backoffice.BackofficeOptions>(builder.Con
 // One client for the app's lifetime: it keeps the instance's token.
 builder.Services.AddSingleton<Soovioo.Api.Backoffice.IBackofficeClient>(services => new Soovioo.Api.Backoffice.BackofficeClient(
     BackofficeHttp(), services.GetRequiredService<Microsoft.Extensions.Options.IOptions<Soovioo.Api.Backoffice.BackofficeOptions>>(),
-    services.GetRequiredService<TimeProvider>()));
+    services.GetRequiredService<TimeProvider>(),
+    new Soovioo.Api.Backoffice.BackofficeSecretStore(services.GetRequiredService<IServiceScopeFactory>())));
 builder.Services.AddSingleton(services => new Soovioo.Api.Backoffice.BackofficeKeys(
     BackofficeHttp(), services.GetRequiredService<Soovioo.Api.Backoffice.IBackofficeClient>(),
     services.GetRequiredService<TimeProvider>(),

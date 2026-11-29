@@ -122,6 +122,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentSchool
     public DbSet<Municipality> Municipalities => Set<Municipality>();
     public DbSet<Backoffice.OutboxEvent> OutboxEvents => Set<Backoffice.OutboxEvent>();
     public DbSet<Backoffice.ProcessedCommand> ProcessedCommands => Set<Backoffice.ProcessedCommand>();
+    public DbSet<Backoffice.BackofficeCredential> BackofficeCredentials => Set<Backoffice.BackofficeCredential>();
 
     /// <summary>Set in support mode: what is saved goes to the support's
     /// journal (<see cref="Support.SupportJournal"/>).</summary>
@@ -318,6 +319,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentSchool
         {
             e.Property(x => x.Type).HasMaxLength(64);
             e.Property(x => x.Result).HasColumnType("jsonb");
+        });
+        modelBuilder.Entity<Backoffice.BackofficeCredential>(e =>
+        {
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.Secret).HasMaxLength(200);
+            e.Property(x => x.ConfiguredSecretHash).HasMaxLength(64);
         });
         modelBuilder.Entity<School>().HasIndex(s => s.ExpiresAt).HasFilter("\"IsDemo\"");
         modelBuilder.Entity<School>().Property(s => s.SupportAccess).HasConversion<string>().HasMaxLength(20);

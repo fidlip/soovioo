@@ -288,6 +288,27 @@ public class InstanceCommandProcessorTests
     }
 
     [Fact]
+    public async Task RotateSecretGetsTheInstanceANewSecretAndTellsUntilWhenThePreviousWorks()
+    {
+        var answer = await Send(Guid.NewGuid(), "RotateSecret", new { });
+
+        Assert.Equal(StatusCodes.Status200OK, answer.StatusCode);
+        Assert.Equal(1, backoffice.SecretRotations);
+        Assert.Equal("""{"previousValidUntil":"2026-11-30T10:00:00+00:00"}""", answer.Json);
+    }
+
+    [Fact]
+    public async Task RotateSecretTheBackofficeDidNotGrantIsRefused()
+    {
+        backoffice.RotateSecret = () => throw new HttpRequestException("no", null, HttpStatusCode.Conflict);
+
+        var answer = await Send(Guid.NewGuid(), "RotateSecret", new { });
+
+        Assert.Equal(StatusCodes.Status422UnprocessableEntity, answer.StatusCode);
+        Assert.Contains("(409)", answer.Json);
+    }
+
+    [Fact]
     public async Task AnUnknownCommandOrBadPayloadIsRefused()
     {
         Assert.Equal(StatusCodes.Status422UnprocessableEntity, (await Send(Guid.NewGuid(), "CreateRocket", new { })).StatusCode);

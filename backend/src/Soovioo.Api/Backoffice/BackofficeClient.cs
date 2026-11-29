@@ -16,7 +16,8 @@ public class BackofficeOptions
     /// <summary>This instance's id in the backoffice (<c>client_id</c>).</summary>
     public Guid? InstanceId { get; set; }
 
-    /// <summary>The instance's <c>client_secret</c>.</summary>
+    /// <summary>The instance's <c>client_secret</c>; once the instance rotates it, the
+    /// rotated one (<see cref="BackofficeCredential"/>) until this one changes.</summary>
     public string? Secret { get; set; }
 
     /// <summary>The port of the internal interface the backoffice sends commands
@@ -26,6 +27,7 @@ public class BackofficeOptions
 }
 
 /// <summary>Where this instance's backoffice is and who the instance is in it.</summary>
+/// <param name="Secret">As configured.</param>
 public record BackofficeConnection(Uri BaseUrl, Guid InstanceId, string Secret);
 
 /// <summary>The instance's side of talking to the backoffice: its token
@@ -41,9 +43,16 @@ public interface IBackofficeClient
     Task<HttpResponseMessage?> SendAsync(
         HttpMethod method, string path, HttpContent? content = null, CancellationToken cancellationToken = default,
         IReadOnlyDictionary<string, string>? headers = null);
+
+    /// <summary>A new secret from the backoffice, used at once and kept; the previous one
+    /// works until the returned time. Throws when the backoffice doesn't issue one.</summary>
+    Task<DateTimeOffset> RotateSecretAsync(CancellationToken cancellationToken = default);
 }
 
-public class BackofficeClient(HttpClient http, IOptions<BackofficeOptions> options, TimeProvider clock) : IBackofficeClient
+/// <param name="secrets">Null: the configured secret only, never rotated (tests).</param>
+public class BackofficeClient(
+    HttpClient http, IOptions<BackofficeOptions> options, TimeProvider clock, IBackofficeSecretStore? secrets = null)
+    : IBackofficeClient
 {
     public const string ProtocolHeader = "Soovioo-Protocol";
     public const int ProtocolVersion = 1;
@@ -54,6 +63,7 @@ public class BackofficeClient(HttpClient http, IOptions<BackofficeOptions> optio
     private readonly SemaphoreSlim tokenLock = new(1, 1);
     private string? token;
     private DateTimeOffset tokenExpiresAt;
+    private string? secret;
 
     public BackofficeConnection? Connection { get; } = ConnectionFrom(options.Value);
 
@@ -114,7 +124,7 @@ public class BackofficeClient(HttpClient http, IOptions<BackofficeOptions> optio
                 {
                     ["grant_type"] = "client_credentials",
                     ["client_id"] = Connection.InstanceId.ToString(),
-                    ["client_secret"] = Connection.Secret,
+                    ["client_secret"] = await SecretAsync(cancellationToken),
                 }),
             };
             request.Headers.Add(ProtocolHeader, ProtocolVersion.ToString());
@@ -136,6 +146,51 @@ public class BackofficeClient(HttpClient http, IOptions<BackofficeOptions> optio
             tokenLock.Release();
         }
     }
+
+    public async Task<DateTimeOffset> RotateSecretAsync(CancellationToken cancellationToken = default)
+    {
+        using var response = await SendAsync(HttpMethod.Post, "instance-api/v1/credentials/rotate", null, cancellationToken)
+            ?? throw new InvalidOperationException("The instance isn't connected to a backoffice.");
+        if (!response.IsSuccessStatusCode)
+        {
+            throw new HttpRequestException(
+                $"The backoffice issued no new secret: {(int)response.StatusCode} {await response.Content.ReadAsStringAsync(cancellationToken)}",
+                null, response.StatusCode);
+        }
+        var rotated = await response.Content.ReadFromJsonAsync<RotatedSecret>(cancellationToken)
+            ?? throw new HttpRequestException("The backoffice sent no secret.");
+        await tokenLock.WaitAsync(cancellationToken);
+        try
+        {
+            // Used even if it can't be stored: the previous one only works for a while.
+            secret = rotated.ClientSecret;
+        }
+        finally
+        {
+            tokenLock.Release();
+        }
+        if (secrets is not null)
+        {
+            await secrets.SaveAsync(rotated.ClientSecret, BackofficeSecretStore.Hash(Connection!.Secret), clock.GetUtcNow(),
+                CancellationToken.None);
+        }
+        return rotated.PreviousValidUntil;
+    }
+
+    /// <summary>Under <see cref="tokenLock"/>.</summary>
+    private async Task<string> SecretAsync(CancellationToken cancellationToken)
+    {
+        if (secret is null)
+        {
+            var stored = secrets is null ? null : await secrets.LoadAsync(cancellationToken);
+            secret = stored is not null && stored.ConfiguredSecretHash == BackofficeSecretStore.Hash(Connection!.Secret)
+                ? stored.Secret
+                : Connection!.Secret;
+        }
+        return secret;
+    }
+
+    private record RotatedSecret(string ClientSecret, DateTimeOffset PreviousValidUntil);
 
     private record TokenResponse(
         [property: JsonPropertyName("access_token")] string AccessToken,
