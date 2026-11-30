@@ -133,6 +133,9 @@ test.describe('on a touch phone', () => {
     await page.getByRole('button', { name: 'Otevřít menu' }).tap();
     await page.getByRole('link', { name: 'Nastavení' }).tap();
     await expect(page).toHaveURL(/\/skola\/settings$/);
+    await expect(
+      page.getByRole('button', { name: 'Odhlásit se' }),
+    ).toBeHidden();
 
     await page.getByRole('button', { name: 'Otevřít menu' }).tap();
     await page.getByRole('button', { name: 'Odhlásit se' }).tap();
