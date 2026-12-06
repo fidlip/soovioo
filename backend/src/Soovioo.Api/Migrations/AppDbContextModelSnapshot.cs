@@ -998,24 +998,6 @@ namespace Soovioo.Api.Migrations
                     b.HasIndex("SchoolId");
 
                     b.ToTable("Classrooms");
-
-                    b.HasData(
-                        new
-                        {
-                            Id = 1,
-                            Name = "12",
-                            SchoolId = 1,
-                            Type = "Homeroom"
-                        },
-                        new
-                        {
-                            Id = 2,
-                            Capacity = 30,
-                            Name = "Tělocvična",
-                            SchoolId = 1,
-                            ShortName = "Tv",
-                            Type = "Gym"
-                        });
                 });
 
             modelBuilder.Entity("Soovioo.Api.Evidence.ParentStudent", b =>
@@ -1169,40 +1151,6 @@ namespace Soovioo.Api.Migrations
                         .IsUnique();
 
                     b.ToTable("Schools");
-
-                    b.HasData(
-                        new
-                        {
-                            Id = 1,
-                            City = "Praha 1",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DigestTime = new TimeOnly(17, 0, 0),
-                            DirectorName = "Mgr. Jana Ředitelová",
-                            Email = "skola@demo.cz",
-                            ForcedEmailNotifications = new string[0],
-                            IsDemo = false,
-                            Izo = "308000048",
-                            MainBlockFrom = 1,
-                            MainBlockTo = 4,
-                            Name = "Testovací škola",
-                            ParentPhotos = false,
-                            Phone = "+420 123 456 789",
-                            PostalCode = "110 00",
-                            PushFullText = false,
-                            PushQuietFrom = new TimeOnly(21, 0, 0),
-                            PushQuietTo = new TimeOnly(7, 0, 0),
-                            RedIzo = "700000089",
-                            ReportCardMarkFormat = 0,
-                            SetupCompletedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Slug = "skola",
-                            StaffSeeStudentNicknames = true,
-                            Street = "Školní 8",
-                            StudentPhotos = false,
-                            SupportAccess = "Approval",
-                            SupportAs = "Users",
-                            Type = 0,
-                            UnverifiedExcuseApproval = "Warn"
-                        });
                 });
 
             modelBuilder.Entity("Soovioo.Api.Evidence.SchoolClass", b =>
@@ -1244,16 +1192,6 @@ namespace Soovioo.Api.Migrations
                     b.HasIndex("SchoolId");
 
                     b.ToTable("SchoolClasses");
-
-                    b.HasData(
-                        new
-                        {
-                            Id = 1,
-                            Name = "5.A",
-                            Rocnik = 5,
-                            SchoolId = 1,
-                            TeachingLanguage = "čeština"
-                        });
                 });
 
             modelBuilder.Entity("Soovioo.Api.Evidence.StudentProfile", b =>
@@ -1379,32 +1317,6 @@ namespace Soovioo.Api.Migrations
                     b.HasIndex("SchoolId");
 
                     b.ToTable("Subjects");
-
-                    b.HasData(
-                        new
-                        {
-                            Id = 1,
-                            Abbreviation = "M",
-                            DoubleLessons = false,
-                            Name = "Matematika",
-                            SchoolId = 1
-                        },
-                        new
-                        {
-                            Id = 2,
-                            Abbreviation = "Čj",
-                            DoubleLessons = false,
-                            Name = "Český jazyk",
-                            SchoolId = 1
-                        },
-                        new
-                        {
-                            Id = 3,
-                            Abbreviation = "Aj",
-                            DoubleLessons = false,
-                            Name = "Anglický jazyk",
-                            SchoolId = 1
-                        });
                 });
 
             modelBuilder.Entity("Soovioo.Api.Grades.AssessmentModeRule", b =>
@@ -3213,56 +3125,6 @@ namespace Soovioo.Api.Migrations
                         .IsUnique();
 
                     b.ToTable("SchoolPeriods");
-
-                    b.HasData(
-                        new
-                        {
-                            Id = 1,
-                            EndTime = new TimeOnly(8, 45, 0),
-                            PeriodNumber = 1,
-                            SchoolId = 1,
-                            StartTime = new TimeOnly(8, 0, 0)
-                        },
-                        new
-                        {
-                            Id = 2,
-                            EndTime = new TimeOnly(9, 40, 0),
-                            PeriodNumber = 2,
-                            SchoolId = 1,
-                            StartTime = new TimeOnly(8, 55, 0)
-                        },
-                        new
-                        {
-                            Id = 3,
-                            EndTime = new TimeOnly(10, 45, 0),
-                            PeriodNumber = 3,
-                            SchoolId = 1,
-                            StartTime = new TimeOnly(10, 0, 0)
-                        },
-                        new
-                        {
-                            Id = 4,
-                            EndTime = new TimeOnly(11, 40, 0),
-                            PeriodNumber = 4,
-                            SchoolId = 1,
-                            StartTime = new TimeOnly(10, 55, 0)
-                        },
-                        new
-                        {
-                            Id = 5,
-                            EndTime = new TimeOnly(12, 35, 0),
-                            PeriodNumber = 5,
-                            SchoolId = 1,
-                            StartTime = new TimeOnly(11, 50, 0)
-                        },
-                        new
-                        {
-                            Id = 6,
-                            EndTime = new TimeOnly(13, 30, 0),
-                            PeriodNumber = 6,
-                            SchoolId = 1,
-                            StartTime = new TimeOnly(12, 45, 0)
-                        });
                 });
 
             modelBuilder.Entity("Soovioo.Api.Timetable.StudentGroup", b =>
@@ -3513,57 +3375,6 @@ namespace Soovioo.Api.Migrations
                     b.HasIndex("TimetableVersionId");
 
                     b.ToTable("TimetableEntries");
-
-                    b.HasData(
-                        new
-                        {
-                            Id = 1,
-                            ClassroomId = 1,
-                            DayOfWeek = 1,
-                            Locked = false,
-                            PeriodNumber = 1,
-                            SchoolClassId = 1,
-                            SchoolId = 1,
-                            SubjectId = 1,
-                            TimetableVersionId = 1,
-                            WeekParity = 0
-                        },
-                        new
-                        {
-                            Id = 2,
-                            DayOfWeek = 1,
-                            Locked = false,
-                            PeriodNumber = 2,
-                            SchoolClassId = 1,
-                            SchoolId = 1,
-                            SubjectId = 2,
-                            TimetableVersionId = 1,
-                            WeekParity = 0
-                        },
-                        new
-                        {
-                            Id = 3,
-                            DayOfWeek = 2,
-                            Locked = false,
-                            PeriodNumber = 1,
-                            SchoolClassId = 1,
-                            SchoolId = 1,
-                            SubjectId = 3,
-                            TimetableVersionId = 1,
-                            WeekParity = 1
-                        },
-                        new
-                        {
-                            Id = 4,
-                            DayOfWeek = 3,
-                            Locked = false,
-                            PeriodNumber = 3,
-                            SchoolClassId = 1,
-                            SchoolId = 1,
-                            SubjectId = 1,
-                            TimetableVersionId = 1,
-                            WeekParity = 0
-                        });
                 });
 
             modelBuilder.Entity("Soovioo.Api.Timetable.TimetableGeneration", b =>
@@ -3716,18 +3527,6 @@ namespace Soovioo.Api.Migrations
                     b.HasIndex("SchoolId", "Status", "ValidFrom");
 
                     b.ToTable("TimetableVersions");
-
-                    b.HasData(
-                        new
-                        {
-                            Id = 1,
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Name = "Rozvrh 2025/26",
-                            PublishedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            SchoolId = 1,
-                            Status = "Published",
-                            ValidFrom = new DateOnly(2025, 9, 1)
-                        });
                 });
 
             modelBuilder.Entity("UserRoles", b =>

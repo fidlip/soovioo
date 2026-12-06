@@ -435,11 +435,12 @@ public class SupportResetTests
             .Order()
             .ToList();
         // BulkDelete journals in support mode; the others write rows the
-        // journal leaves out (SupportJournal.NotJournaled).
+        // journal leaves out (SupportJournal.NotJournaled), LegacyMigrations
+        // only the migration history at startup.
         Assert.Equal(
             [
-                "Auth/RefreshTokenService.cs", "Data/BulkDelete.cs", "Timetable/TimetableGenerationController.cs",
-                "Timetable/TimetableGenerationJob.cs",
+                "Auth/RefreshTokenService.cs", "Data/BulkDelete.cs", "Data/LegacyMigrations.cs",
+                "Timetable/TimetableGenerationController.cs", "Timetable/TimetableGenerationJob.cs",
             ],
             found);
     }

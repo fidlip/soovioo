@@ -148,8 +148,8 @@ Po prvním úspěšném Deploy v aplikaci nejsou žádné účty: školy i jejic
 zakládá backoffice příkazem `CreateSchool` (admin dostane e-mailem pozvánku k nastavení
 hesla). Demo účty (`admin`/`ucitel`/… s hesly
 `…123`) se v produkci **nezakládají** (`Seed:DemoAccounts` je zapnuté jen
-v `appsettings.Development.json`). Testovací škola `skola` (dříve `demo`) s ukázkovými daty ale vzniká
-z migrací i tady — bez účtů, smazat nebo použít jako ukázku. Adresy `demo` a `demo-…`
+v `appsettings.Development.json`), stejně jako testovací škola `skola` s ukázkovými daty,
+ve které jsou. Adresy `demo` a `demo-…`
 patří ukázkovým školám „Vyzkoušet“: `https://demo.soovioo.cloud` je průvodce, každé demo
 běží na `demo-<id>.soovioo.cloud` (wildcard certifikát ho pokrývá), denní Hangfire úloha
 `demo-schools-daily` maže prošlá dema a posílá připomínky. Limity viz `Demo:*` v

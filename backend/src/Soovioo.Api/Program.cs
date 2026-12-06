@@ -3,7 +3,6 @@ using System.Text.Json.Serialization;
 using Hangfire;
 using Hangfire.PostgreSql;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using QuestPDF.Infrastructure;
@@ -18,8 +17,6 @@ using Soovioo.Api.Notifications;
 using Soovioo.Api.Payments;
 using Soovioo.Api.People;
 using Soovioo.Api.Reference;
-using Soovioo.Api.SchoolYears;
-using Soovioo.Api.Timetable;
 
 QuestPDF.Settings.License = LicenseType.Community;
 
@@ -227,16 +224,12 @@ var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    LegacyMigrations.Adopt(db);
     db.Database.Migrate();
     RoleSeeder.Ensure(db);
-    SeedUsers(db, app.Configuration.GetSection("Seed").Get<SeedOptions>() ?? new SeedOptions());
-    Soovioo.Api.Support.SupportCarrier.EnsureAsync(db).GetAwaiter().GetResult();
-    BackfillDemoTimetableTeacher(db);
-    BackfillDemoClassTeacher(db);
-    BackfillDemoPersonNames(db);
-    BackfillDemoGroup(db, app.Configuration.GetSection("Seed").Get<SeedOptions>() ?? new SeedOptions());
     SeedReferenceData(db);
-    BackfillDemoStudentReferenceCodes(db);
+    TestSchoolSeed.Run(db, app.Configuration.GetSection("Seed").Get<SeedOptions>()?.DemoAccounts ?? false);
+    Soovioo.Api.Support.SupportCarrier.EnsureAsync(db).GetAwaiter().GetResult();
     VariableSymbols.Backfill(db);
     BackfillSchoolIbans(db);
     BackfillMissingPersons(db);
@@ -323,213 +316,12 @@ return 0;
 static HttpClient BackofficeHttp() =>
     new(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5) }) { Timeout = TimeSpan.FromSeconds(10) };
 
-static void SeedUsers(AppDbContext db, SeedOptions seed)
-{
-    // IgnoreQueryFilters: this runs with no authenticated caller, so the
-    // per-school filter would otherwise see no rows and re-seed demo users
-    // on every startup.
-    if (db.Users.IgnoreQueryFilters().Any(u => u.SchoolId != null))
-    {
-        return;
-    }
-
-    const int demoSchoolId = 1;
-    var hasher = new PasswordHasher<User>();
-
-    // A real deployment starts without users: the backoffice founds its
-    // schools with their admins (CreateSchool). Never the demo accounts with
-    // their well-known "<username>123" passwords.
-    if (!seed.DemoAccounts)
-    {
-        return;
-    }
-    var roles = db.Roles.IgnoreQueryFilters().Where(r => r.SchoolId == demoSchoolId && r.BuiltIn != null)
-        .ToDictionary(r => r.BuiltIn!.Value);
-    var demoUsers = new[]
-    {
-        new User { Username = "admin", PasswordHash = "", ActiveRole = roles[UserRole.Admin], SchoolId = demoSchoolId },
-        new User { Username = "ucitel", PasswordHash = "", ActiveRole = roles[UserRole.Teacher], SchoolId = demoSchoolId },
-        new User { Username = "rodic", PasswordHash = "", ActiveRole = roles[UserRole.Parent], SchoolId = demoSchoolId },
-        new User { Username = "zak", PasswordHash = "", ActiveRole = roles[UserRole.Student], SchoolId = demoSchoolId },
-    };
-
-    foreach (var user in demoUsers)
-    {
-        user.PasswordHash = hasher.HashPassword(user, $"{user.Username}123");
-    }
-
-    db.Users.AddRange(demoUsers);
-    db.SaveChanges();
-
-    // The humans behind the demo accounts (see People/Person.cs) — pupil
-    // "zak" is the demo student Jan Novák (Id 1, from the migrations), whom
-    // the demo parent sees too.
-    Person DemoPerson(string username, string firstName, string lastName)
-    {
-        var person = new Person
-        {
-            UserId = demoUsers.First(u => u.Username == username).Id,
-            FirstName = firstName,
-            LastName = lastName,
-            SchoolId = demoSchoolId,
-        };
-        db.Persons.Add(person);
-        return person;
-    }
-    DemoPerson("admin", "Alena", "Správcová");
-    var teacherPerson = DemoPerson("ucitel", "Jana", "Učitelová");
-    var parentPerson = DemoPerson("rodic", "Petr", "Novák");
-    db.TeacherProfiles.Add(new TeacherProfile
-    {
-        Person = teacherPerson,
-        SchoolId = demoSchoolId,
-        ContractedHours = 22,
-        Qualifications =
-        [
-            new TeacherQualification { SchoolId = demoSchoolId, SubjectId = 1 },
-            new TeacherQualification { SchoolId = demoSchoolId, SubjectId = 2 },
-        ],
-    });
-    db.ParentProfiles.Add(new ParentProfile
-    {
-        Person = parentPerson,
-        SchoolId = demoSchoolId,
-        Children = [new ParentStudent { StudentId = 1, SchoolId = demoSchoolId }],
-    });
-
-    var demoStudent = db.Students.IgnoreQueryFilters().First(s => s.Id == 1);
-    demoStudent.Person!.UserId = demoUsers.First(u => u.Username == "zak").Id;
-
-    // The demo school works right away: the school year running today.
-    var today = SchoolClock.Today(TimeProvider.System);
-    if (!db.SchoolYears.IgnoreQueryFilters().Any(y => y.SchoolId == demoSchoolId && y.From <= today && today <= y.To))
-    {
-        var startYear = today.Month >= 9 ? today.Year : today.Year - 1;
-        db.SchoolYears.Add(SchoolYear.Create(demoSchoolId, startYear, MsmtCalendar.For(startYear)).WithDaysOff(null));
-    }
-
-    db.SaveChanges();
-}
-
-// TimetableEntry.HasData can't set TeacherId directly — "ucitel"'s Id isn't
-// known until SeedUsers runs (no FK target yet at migration time, same
-// reasoning as BackfillDemoStudentReferenceCodes below). Guarded by its own
-// still-null check, not folded into SeedUsers's "any users exist" guard —
-// that one short-circuits on every startup after the first, which would
-// otherwise skip this backfill forever on a DB that already had users
-// before this column existed. Scoped to the specific HasData-seeded demo
-// entries (Id 1-4), not "any entry anywhere with no teacher" — a real
-// school's intentionally-unassigned entries must never get silently
-// reassigned by a startup seed step.
-static void BackfillDemoTimetableTeacher(AppDbContext db)
-{
-    var teacher = db.Users.IgnoreQueryFilters().FirstOrDefault(u => u.Username == "ucitel");
-    if (teacher is null)
-    {
-        return;
-    }
-
-    int[] demoTimetableEntryIds = [1, 2, 3, 4];
-    var entries = db.TimetableEntries
-        .IgnoreQueryFilters()
-        .Where(e => demoTimetableEntryIds.Contains(e.Id) && e.TeacherId == null)
-        .ToList();
-    if (entries.Count == 0)
-    {
-        return;
-    }
-
-    foreach (var entry in entries)
-    {
-        entry.TeacherId = teacher.Id;
-    }
-
-    db.SaveChanges();
-}
-
-// Same reasoning as BackfillDemoTimetableTeacher: makes "ucitel" the class
-// teacher of the HasData-seeded demo class 5.A (Id 1), which the restricted
-// class-teacher Administrace view (and its e2e test) rely on. Only while
-// still unset — never overrides a class teacher someone actually chose.
-static void BackfillDemoClassTeacher(AppDbContext db)
-{
-    var teacher = db.Users.IgnoreQueryFilters().FirstOrDefault(u => u.Username == "ucitel" && u.SchoolId == 1);
-    var demoClass = db.SchoolClasses.IgnoreQueryFilters().FirstOrDefault(c => c.Id == 1 && c.ClassTeacherId == null);
-    if (teacher is null || demoClass is null)
-    {
-        return;
-    }
-
-    demoClass.ClassTeacherId = teacher.Id;
-    db.SaveChanges();
-}
-
-// A group of the demo class in the version that applies, whose lessons no
-// longer change: Jan Novák in English with "ucitel" (the e2e tests' group
-// with homework). Demo accounts only, and never over a group already there.
-static void BackfillDemoGroup(AppDbContext db, SeedOptions seed)
-{
-    const int demoSchoolId = 1;
-    const string name = "Seminář Aj";
-    var today = SchoolClock.Today(TimeProvider.System);
-    var version = db.TimetableVersions.IgnoreQueryFilters().FirstOrDefault(v =>
-        v.SchoolId == demoSchoolId && v.Status == TimetableVersionStatus.Published
-        && v.ValidFrom <= today && (v.ValidTo == null || v.ValidTo >= today));
-    var teacher = db.Users.IgnoreQueryFilters().FirstOrDefault(u => u.Username == "ucitel" && u.SchoolId == demoSchoolId);
-    var pupil = db.Students.IgnoreQueryFilters().FirstOrDefault(s =>
-        s.SchoolId == demoSchoolId && s.SchoolClassId == 1 && s.Person!.User!.Username == "zak");
-    if (!seed.DemoAccounts || version is null || teacher is null || pupil is null
-        || db.StudentGroups.IgnoreQueryFilters().Any(g => g.TimetableVersionId == version.Id && g.Name == name))
-    {
-        return;
-    }
-
-    var group = new StudentGroup
-    {
-        SchoolId = demoSchoolId, TimetableVersionId = version.Id, Name = name, SubjectId = 3, TeacherId = teacher.Id, HoursPerWeek = 1,
-        Classes = [new StudentGroupClass { SchoolId = demoSchoolId, SchoolClassId = 1 }],
-        Members = [new StudentGroupMember { SchoolId = demoSchoolId, StudentId = pupil.Id }],
-    };
-    db.StudentGroups.Add(group);
-    db.TimetableEntries.Add(new TimetableEntry
-    {
-        SchoolId = demoSchoolId, TimetableVersionId = version.Id, SchoolClassId = 1, StudentGroup = group, SubjectId = 3,
-        DayOfWeek = DayOfWeek.Friday, PeriodNumber = 6, WeekParity = WeekParity.Every, TeacherId = teacher.Id,
-    });
-    db.SaveChanges();
-}
-
 // Countries/Districts/Municipalities are global matrika reference data
 // (RAST/RAOR/RAUJ), extracted from MŠMT's own published codelist workbook —
 // see ROADMAP.md for provenance. At 6400+ municipality rows, these go
 // through a plain CSV-at-startup load rather than EF migration HasData
 // (which would bloat the migration file enormously). Districts must be
 // inserted before municipalities (FK), hence the separate SaveChanges calls.
-// Persons came after the demo accounts: on a DB that already had them, the
-// AddPersonsAndRoleProfiles migration names everyone after their username.
-// Give the demo accounts the same real names a fresh seed (SeedUsers) uses —
-// only while they still carry that placeholder, never over a real edit.
-static void BackfillDemoPersonNames(AppDbContext db)
-{
-    (string Username, string FirstName, string LastName)[] demoNames =
-    [
-        ("admin", "Alena", "Správcová"),
-        ("ucitel", "Jana", "Učitelová"),
-        ("rodic", "Petr", "Novák"),
-    ];
-    foreach (var (username, firstName, lastName) in demoNames)
-    {
-        var person = db.Persons.IgnoreQueryFilters()
-            .FirstOrDefault(p => p.SchoolId == 1 && p.User!.Username == username);
-        if (person is not null && person.FirstName == "" && person.LastName == username)
-        {
-            person.FirstName = firstName;
-            person.LastName = lastName;
-        }
-    }
-    db.SaveChanges();
-}
-
 static void SeedReferenceData(AppDbContext db)
 {
     if (db.Countries.Any())
@@ -549,23 +341,6 @@ static void SeedReferenceData(AppDbContext db)
 
     db.Municipalities.AddRange(ReadCsvDataRows(Path.Combine(seedDir, "municipalities.csv"))
         .Select(r => new Municipality { Code = r[0], Name = r[1], DistrictCode = r[2] }));
-    db.SaveChanges();
-}
-
-// The demo student's municipality/country can't be set via migration-time
-// HasData since the referenced rows don't exist until SeedReferenceData
-// runs — so it's backfilled here instead, once, guarded by the field still
-// being null.
-static void BackfillDemoStudentReferenceCodes(AppDbContext db)
-{
-    var student = db.Students.IgnoreQueryFilters().FirstOrDefault(s => s.Id == 1 && s.MunicipalityCode == null);
-    if (student is null)
-    {
-        return;
-    }
-
-    student.MunicipalityCode = "500054"; // RAUJ: Praha 1 (district CZ0100 follows from this)
-    student.CountryCode = "203"; // RAST: Česká republika
     db.SaveChanges();
 }
 
@@ -694,7 +469,7 @@ static List<string[]> ReadCsvDataRows(string path)
 }
 
 /// <summary>Bound from the <c>Seed</c> config section — what
-/// <c>SeedUsers</c> creates on an empty database.</summary>
+/// <see cref="TestSchoolSeed"/> creates on an empty database.</summary>
 class SeedOptions
 {
     /// <summary>Demo accounts admin/ucitel/rodic/zak with
