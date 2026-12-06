@@ -366,6 +366,9 @@ static void BackfillMissingPersons(AppDbContext db)
 // typed in the Czech format or with spaces; leave unconvertible ones as is.
 static void BackfillSchoolIbans(AppDbContext db)
 {
+    // The schools tracked since RoleSeeder may be stale: another process (the
+    // API next to a command line run) can have given one a bank account since.
+    db.ChangeTracker.Clear();
     var schools = db.Schools.Where(s => s.BankAccountNumber != null).ToList();
     var changed = false;
     foreach (var school in schools)
