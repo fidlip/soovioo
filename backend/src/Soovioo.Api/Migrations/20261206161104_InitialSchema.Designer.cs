@@ -13,8 +13,8 @@ using Soovioo.Api.Data;
 namespace Soovioo.Api.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261115212315_SchoolDaysOff")]
-    partial class SchoolDaysOff
+    [Migration("20261206161104_InitialSchema")]
+    partial class InitialSchema
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -176,6 +176,13 @@ namespace Soovioo.Api.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<int?>("AsUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("AsUserName")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
                     b.Property<DateTimeOffset>("At")
                         .HasColumnType("timestamp with time zone");
 
@@ -227,6 +234,9 @@ namespace Soovioo.Api.Migrations
                         .HasColumnType("text");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AsUserId")
+                        .HasFilter("\"AsUserId\" IS NOT NULL");
 
                     b.HasIndex("At");
 
@@ -444,9 +454,6 @@ namespace Soovioo.Api.Migrations
                     b.Property<DateTimeOffset?>("InvitationTokenExpiresAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<bool>("IsSuperAdmin")
-                        .HasColumnType("boolean");
-
                     b.Property<string>("LeaveNote")
                         .HasColumnType("text");
 
@@ -521,6 +528,89 @@ namespace Soovioo.Api.Migrations
                     b.ToTable("Users");
                 });
 
+            modelBuilder.Entity("Soovioo.Api.Backoffice.BackofficeCredential", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ConfiguredSecretHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset>("RotatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Secret")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("BackofficeCredentials");
+                });
+
+            modelBuilder.Entity("Soovioo.Api.Backoffice.OutboxEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<DateTimeOffset>("NextAttemptAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Payload")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OccurredAt");
+
+                    b.ToTable("OutboxEvents");
+                });
+
+            modelBuilder.Entity("Soovioo.Api.Backoffice.ProcessedCommand", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("ProcessedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Result")
+                        .HasColumnType("jsonb");
+
+                    b.Property<int>("StatusCode")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("ProcessedCommands");
+                });
+
             modelBuilder.Entity("Soovioo.Api.Behavior.BehaviorClassification", b =>
                 {
                     b.Property<int>("StudentId")
@@ -590,6 +680,93 @@ namespace Soovioo.Api.Migrations
                     b.HasIndex("StudentId");
 
                     b.ToTable("BehaviorRecords");
+                });
+
+            modelBuilder.Entity("Soovioo.Api.ClassBook.LessonAttendance", b =>
+                {
+                    b.Property<int>("LessonRecordId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("StudentId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("Minutes")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SchoolId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("LessonRecordId", "StudentId");
+
+                    b.HasIndex("StudentId");
+
+                    b.ToTable("LessonAttendances");
+                });
+
+            modelBuilder.Entity("Soovioo.Api.ClassBook.LessonRecord", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTimeOffset?>("AttendanceTakenAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<int>("PeriodNumber")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("RecordedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("RecordedById")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("SchoolClassId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SchoolId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("StudentGroupId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SubjectId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("TeacherId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Topic")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RecordedById");
+
+                    b.HasIndex("SchoolClassId");
+
+                    b.HasIndex("SubjectId");
+
+                    b.HasIndex("TeacherId");
+
+                    b.HasIndex("SchoolId", "Date", "PeriodNumber", "SchoolClassId", "StudentGroupId")
+                        .IsUnique();
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("SchoolId", "Date", "PeriodNumber", "SchoolClassId", "StudentGroupId"), false);
+
+                    b.ToTable("LessonRecords");
                 });
 
             modelBuilder.Entity("Soovioo.Api.Demo.DemoContact", b =>
@@ -824,24 +1001,6 @@ namespace Soovioo.Api.Migrations
                     b.HasIndex("SchoolId");
 
                     b.ToTable("Classrooms");
-
-                    b.HasData(
-                        new
-                        {
-                            Id = 1,
-                            Name = "12",
-                            SchoolId = 1,
-                            Type = "Homeroom"
-                        },
-                        new
-                        {
-                            Id = 2,
-                            Capacity = 30,
-                            Name = "Tělocvična",
-                            SchoolId = 1,
-                            ShortName = "Tv",
-                            Type = "Gym"
-                        });
                 });
 
             modelBuilder.Entity("Soovioo.Api.Evidence.ParentStudent", b =>
@@ -943,6 +1102,9 @@ namespace Soovioo.Api.Migrations
                     b.Property<int>("ReportCardMarkFormat")
                         .HasColumnType("integer");
 
+                    b.Property<DateTimeOffset?>("SetupCompletedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("Slug")
                         .IsRequired()
                         .HasColumnType("text");
@@ -961,6 +1123,11 @@ namespace Soovioo.Api.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
+                    b.Property<string>("SupportAs")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
                     b.Property<int?>("TeacherMaxGapsPerDay")
                         .HasColumnType("integer");
 
@@ -973,6 +1140,11 @@ namespace Soovioo.Api.Migrations
                     b.Property<int>("Type")
                         .HasColumnType("integer");
 
+                    b.Property<string>("UnverifiedExcuseApproval")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("ExpiresAt")
@@ -982,37 +1154,6 @@ namespace Soovioo.Api.Migrations
                         .IsUnique();
 
                     b.ToTable("Schools");
-
-                    b.HasData(
-                        new
-                        {
-                            Id = 1,
-                            City = "Praha 1",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DigestTime = new TimeOnly(17, 0, 0),
-                            DirectorName = "Mgr. Jana Ředitelová",
-                            Email = "skola@demo.cz",
-                            ForcedEmailNotifications = new string[0],
-                            IsDemo = false,
-                            Izo = "308000048",
-                            MainBlockFrom = 1,
-                            MainBlockTo = 4,
-                            Name = "Testovací škola",
-                            ParentPhotos = false,
-                            Phone = "+420 123 456 789",
-                            PostalCode = "110 00",
-                            PushFullText = false,
-                            PushQuietFrom = new TimeOnly(21, 0, 0),
-                            PushQuietTo = new TimeOnly(7, 0, 0),
-                            RedIzo = "700000089",
-                            ReportCardMarkFormat = 0,
-                            Slug = "skola",
-                            StaffSeeStudentNicknames = true,
-                            Street = "Školní 8",
-                            StudentPhotos = false,
-                            SupportAccess = "Approval",
-                            Type = 0
-                        });
                 });
 
             modelBuilder.Entity("Soovioo.Api.Evidence.SchoolClass", b =>
@@ -1054,16 +1195,6 @@ namespace Soovioo.Api.Migrations
                     b.HasIndex("SchoolId");
 
                     b.ToTable("SchoolClasses");
-
-                    b.HasData(
-                        new
-                        {
-                            Id = 1,
-                            Name = "5.A",
-                            Rocnik = 5,
-                            SchoolId = 1,
-                            TeachingLanguage = "čeština"
-                        });
                 });
 
             modelBuilder.Entity("Soovioo.Api.Evidence.StudentProfile", b =>
@@ -1189,32 +1320,6 @@ namespace Soovioo.Api.Migrations
                     b.HasIndex("SchoolId");
 
                     b.ToTable("Subjects");
-
-                    b.HasData(
-                        new
-                        {
-                            Id = 1,
-                            Abbreviation = "M",
-                            DoubleLessons = false,
-                            Name = "Matematika",
-                            SchoolId = 1
-                        },
-                        new
-                        {
-                            Id = 2,
-                            Abbreviation = "Čj",
-                            DoubleLessons = false,
-                            Name = "Český jazyk",
-                            SchoolId = 1
-                        },
-                        new
-                        {
-                            Id = 3,
-                            Abbreviation = "Aj",
-                            DoubleLessons = false,
-                            Name = "Anglický jazyk",
-                            SchoolId = 1
-                        });
                 });
 
             modelBuilder.Entity("Soovioo.Api.Grades.AssessmentModeRule", b =>
@@ -2176,89 +2281,6 @@ namespace Soovioo.Api.Migrations
                     b.ToTable("VisibilityRules");
                 });
 
-            modelBuilder.Entity("Soovioo.Api.ProductFeedback.Feedback", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<bool>("Consent")
-                        .HasColumnType("boolean");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("DemoSlug")
-                        .HasColumnType("text");
-
-                    b.Property<string>("Email")
-                        .HasColumnType("text");
-
-                    b.Property<bool>("Flagged")
-                        .HasColumnType("boolean");
-
-                    b.Property<int?>("Rating")
-                        .HasColumnType("integer");
-
-                    b.Property<DateTimeOffset?>("ResolvedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("Role")
-                        .HasColumnType("text");
-
-                    b.Property<int?>("SchoolId")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("SchoolName")
-                        .HasColumnType("text");
-
-                    b.Property<DateTimeOffset?>("SeenAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("Text")
-                        .HasColumnType("text");
-
-                    b.Property<int?>("UserId")
-                        .HasColumnType("integer");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("CreatedAt");
-
-                    b.ToTable("Feedback");
-                });
-
-            modelBuilder.Entity("Soovioo.Api.ProductFeedback.FeedbackReply", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<int>("FeedbackId")
-                        .HasColumnType("integer");
-
-                    b.Property<DateTimeOffset>("SentAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("SentBy")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("Text")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("FeedbackId");
-
-                    b.ToTable("FeedbackReplies");
-                });
-
             modelBuilder.Entity("Soovioo.Api.Reference.Country", b =>
                 {
                     b.Property<string>("Code")
@@ -2500,6 +2522,176 @@ namespace Soovioo.Api.Migrations
                     b.ToTable("SchoolYears");
                 });
 
+            modelBuilder.Entity("Soovioo.Api.Support.SupportAccessKey", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.PrimitiveCollection<List<int>>("ApprovedAsUserIds")
+                        .IsRequired()
+                        .HasColumnType("integer[]");
+
+                    b.Property<DateTimeOffset?>("ApprovedUntil")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DecidedByName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int?>("DecidedByUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("DecisionNote")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<string>("Fingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int>("OperatorId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("OperatorName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<byte[]>("PublicKey")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.PrimitiveCollection<List<int>>("RequestedAsUserIds")
+                        .IsRequired()
+                        .HasColumnType("integer[]");
+
+                    b.Property<int>("SchoolId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<int?>("TicketAuthorUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TicketId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("TicketTitle")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SchoolId", "Fingerprint")
+                        .IsUnique();
+
+                    b.HasIndex("SchoolId", "TicketId", "CreatedAt");
+
+                    b.ToTable("SupportAccessKeys");
+                });
+
+            modelBuilder.Entity("Soovioo.Api.Support.SupportChange", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CurrentJson")
+                        .HasColumnType("text");
+
+                    b.Property<string>("EntityType")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("KeyJson")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Operation")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("OriginalJson")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset?>("ResetAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("SchoolId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SessionId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TicketId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SessionId");
+
+                    b.HasIndex("TicketId", "SessionId");
+
+                    b.ToTable("SupportChanges");
+                });
+
+            modelBuilder.Entity("Soovioo.Api.Support.SupportEntryChallenge", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("AsUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Hash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int>("KeyId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Hash")
+                        .IsUnique();
+
+                    b.HasIndex("KeyId");
+
+                    b.ToTable("SupportEntryChallenges");
+                });
+
             modelBuilder.Entity("Soovioo.Api.Support.SupportSession", b =>
                 {
                     b.Property<int>("Id")
@@ -2508,20 +2700,46 @@ namespace Soovioo.Api.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<int?>("AccessKeyId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("AsName")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<int?>("AsRoleId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("AsUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("CarrierUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("DisconnectedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("EndReason")
+                        .HasColumnType("text");
+
                     b.Property<DateTimeOffset?>("EndedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("EndedBy")
+                        .HasColumnType("text");
 
                     b.Property<DateTimeOffset>("ExpiresAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<string>("HandoffCodeHash")
-                        .HasColumnType("text");
-
-                    b.Property<DateTimeOffset?>("HandoffExpiresAt")
-                        .HasColumnType("timestamp with time zone");
-
                     b.Property<DateTimeOffset?>("LastSeenAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("OperatorId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("OperatorName")
+                        .IsRequired()
+                        .HasColumnType("text");
 
                     b.Property<string>("RefreshSecretHash")
                         .HasColumnType("text");
@@ -2536,100 +2754,27 @@ namespace Soovioo.Api.Migrations
                     b.Property<DateTimeOffset>("StartedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<int?>("SuperAdminUserId")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("SuperAdminUsername")
+                    b.PrimitiveCollection<List<int>>("SupportAsUserIds")
                         .IsRequired()
-                        .HasColumnType("text");
+                        .HasColumnType("integer[]");
+
+                    b.Property<int?>("TicketAuthorUserId")
+                        .HasColumnType("integer");
 
                     b.Property<int?>("TicketId")
                         .HasColumnType("integer");
 
+                    b.Property<string>("TicketTitle")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("CarrierUserId");
 
                     b.HasIndex("SchoolId");
 
-                    b.HasIndex("SuperAdminUserId");
-
-                    b.HasIndex("TicketId");
-
                     b.ToTable("SupportSessions");
-                });
-
-            modelBuilder.Entity("Soovioo.Api.Support.SupportTicket", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<DateTimeOffset?>("AccessRequestedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<DateTimeOffset?>("AccessUntil")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("AssigneeName")
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
-
-                    b.Property<int?>("AssigneeUserId")
-                        .HasColumnType("integer");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("CreatedByName")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
-
-                    b.Property<bool>("CreatedBySupport")
-                        .HasColumnType("boolean");
-
-                    b.Property<int?>("CreatedByUserId")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("Description")
-                        .IsRequired()
-                        .HasMaxLength(8000)
-                        .HasColumnType("character varying(8000)");
-
-                    b.Property<DateOnly>("DueDate")
-                        .HasColumnType("date");
-
-                    b.Property<string>("PlanName")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
-
-                    b.Property<int>("SchoolId")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)");
-
-                    b.Property<DateTimeOffset?>("StatusChangedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("Title")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("AssigneeUserId");
-
-                    b.HasIndex("SchoolId", "CreatedAt");
-
-                    b.HasIndex("Status", "DueDate");
-
-                    b.ToTable("SupportTickets");
                 });
 
             modelBuilder.Entity("Soovioo.Api.Support.SupportTicketEntry", b =>
@@ -2648,21 +2793,6 @@ namespace Soovioo.Api.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
-                    b.Property<int?>("AuthorUserId")
-                        .HasColumnType("integer");
-
-                    b.Property<bool>("BySupport")
-                        .HasColumnType("boolean");
-
-                    b.Property<DateTimeOffset?>("DeletedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<DateTimeOffset?>("EditedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<bool>("Internal")
-                        .HasColumnType("boolean");
-
                     b.Property<string>("Kind")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -2674,10 +2804,6 @@ namespace Soovioo.Api.Migrations
                     b.Property<int?>("SessionId")
                         .HasColumnType("integer");
 
-                    b.Property<string>("Status")
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)");
-
                     b.Property<string>("Text")
                         .HasMaxLength(8000)
                         .HasColumnType("character varying(8000)");
@@ -2685,55 +2811,11 @@ namespace Soovioo.Api.Migrations
                     b.Property<int>("TicketId")
                         .HasColumnType("integer");
 
-                    b.Property<DateTimeOffset?>("Until")
-                        .HasColumnType("timestamp with time zone");
-
                     b.HasKey("Id");
 
                     b.HasIndex("TicketId", "At");
 
                     b.ToTable("SupportTicketEntries");
-                });
-
-            modelBuilder.Entity("Soovioo.Api.Support.SupportTicketEntryRevision", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<DateTimeOffset>("At")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("AuthorName")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
-
-                    b.Property<int?>("AuthorUserId")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("Change")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)");
-
-                    b.Property<int>("EntryId")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("SchoolId")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("Text")
-                        .HasMaxLength(8000)
-                        .HasColumnType("character varying(8000)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("EntryId");
-
-                    b.ToTable("SupportTicketEntryRevisions", (string)null);
                 });
 
             modelBuilder.Entity("Soovioo.Api.Timetable.ClassCurriculumItem", b =>
@@ -3046,56 +3128,6 @@ namespace Soovioo.Api.Migrations
                         .IsUnique();
 
                     b.ToTable("SchoolPeriods");
-
-                    b.HasData(
-                        new
-                        {
-                            Id = 1,
-                            EndTime = new TimeOnly(8, 45, 0),
-                            PeriodNumber = 1,
-                            SchoolId = 1,
-                            StartTime = new TimeOnly(8, 0, 0)
-                        },
-                        new
-                        {
-                            Id = 2,
-                            EndTime = new TimeOnly(9, 40, 0),
-                            PeriodNumber = 2,
-                            SchoolId = 1,
-                            StartTime = new TimeOnly(8, 55, 0)
-                        },
-                        new
-                        {
-                            Id = 3,
-                            EndTime = new TimeOnly(10, 45, 0),
-                            PeriodNumber = 3,
-                            SchoolId = 1,
-                            StartTime = new TimeOnly(10, 0, 0)
-                        },
-                        new
-                        {
-                            Id = 4,
-                            EndTime = new TimeOnly(11, 40, 0),
-                            PeriodNumber = 4,
-                            SchoolId = 1,
-                            StartTime = new TimeOnly(10, 55, 0)
-                        },
-                        new
-                        {
-                            Id = 5,
-                            EndTime = new TimeOnly(12, 35, 0),
-                            PeriodNumber = 5,
-                            SchoolId = 1,
-                            StartTime = new TimeOnly(11, 50, 0)
-                        },
-                        new
-                        {
-                            Id = 6,
-                            EndTime = new TimeOnly(13, 30, 0),
-                            PeriodNumber = 6,
-                            SchoolId = 1,
-                            StartTime = new TimeOnly(12, 45, 0)
-                        });
                 });
 
             modelBuilder.Entity("Soovioo.Api.Timetable.StudentGroup", b =>
@@ -3346,57 +3378,6 @@ namespace Soovioo.Api.Migrations
                     b.HasIndex("TimetableVersionId");
 
                     b.ToTable("TimetableEntries");
-
-                    b.HasData(
-                        new
-                        {
-                            Id = 1,
-                            ClassroomId = 1,
-                            DayOfWeek = 1,
-                            Locked = false,
-                            PeriodNumber = 1,
-                            SchoolClassId = 1,
-                            SchoolId = 1,
-                            SubjectId = 1,
-                            TimetableVersionId = 1,
-                            WeekParity = 0
-                        },
-                        new
-                        {
-                            Id = 2,
-                            DayOfWeek = 1,
-                            Locked = false,
-                            PeriodNumber = 2,
-                            SchoolClassId = 1,
-                            SchoolId = 1,
-                            SubjectId = 2,
-                            TimetableVersionId = 1,
-                            WeekParity = 0
-                        },
-                        new
-                        {
-                            Id = 3,
-                            DayOfWeek = 2,
-                            Locked = false,
-                            PeriodNumber = 1,
-                            SchoolClassId = 1,
-                            SchoolId = 1,
-                            SubjectId = 3,
-                            TimetableVersionId = 1,
-                            WeekParity = 1
-                        },
-                        new
-                        {
-                            Id = 4,
-                            DayOfWeek = 3,
-                            Locked = false,
-                            PeriodNumber = 3,
-                            SchoolClassId = 1,
-                            SchoolId = 1,
-                            SubjectId = 1,
-                            TimetableVersionId = 1,
-                            WeekParity = 0
-                        });
                 });
 
             modelBuilder.Entity("Soovioo.Api.Timetable.TimetableGeneration", b =>
@@ -3455,6 +3436,9 @@ namespace Soovioo.Api.Migrations
                         .IsRequired()
                         .HasMaxLength(10)
                         .HasColumnType("character varying(10)");
+
+                    b.Property<int?>("SupportSessionId")
+                        .HasColumnType("integer");
 
                     b.Property<int>("TimetableVersionId")
                         .HasColumnType("integer");
@@ -3546,18 +3530,6 @@ namespace Soovioo.Api.Migrations
                     b.HasIndex("SchoolId", "Status", "ValidFrom");
 
                     b.ToTable("TimetableVersions");
-
-                    b.HasData(
-                        new
-                        {
-                            Id = 1,
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Name = "Rozvrh 2025/26",
-                            PublishedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            SchoolId = 1,
-                            Status = "Published",
-                            ValidFrom = new DateOnly(2025, 9, 1)
-                        });
                 });
 
             modelBuilder.Entity("UserRoles", b =>
@@ -3750,6 +3722,57 @@ namespace Soovioo.Api.Migrations
                     b.Navigation("School");
 
                     b.Navigation("Student");
+                });
+
+            modelBuilder.Entity("Soovioo.Api.ClassBook.LessonAttendance", b =>
+                {
+                    b.HasOne("Soovioo.Api.ClassBook.LessonRecord", "LessonRecord")
+                        .WithMany("Attendance")
+                        .HasForeignKey("LessonRecordId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Soovioo.Api.Evidence.StudentProfile", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("LessonRecord");
+
+                    b.Navigation("Student");
+                });
+
+            modelBuilder.Entity("Soovioo.Api.ClassBook.LessonRecord", b =>
+                {
+                    b.HasOne("Soovioo.Api.Auth.User", "RecordedBy")
+                        .WithMany()
+                        .HasForeignKey("RecordedById")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Soovioo.Api.Evidence.SchoolClass", "SchoolClass")
+                        .WithMany()
+                        .HasForeignKey("SchoolClassId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("Soovioo.Api.Evidence.Subject", "Subject")
+                        .WithMany()
+                        .HasForeignKey("SubjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Soovioo.Api.Auth.User", "Teacher")
+                        .WithMany()
+                        .HasForeignKey("TeacherId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("RecordedBy");
+
+                    b.Navigation("SchoolClass");
+
+                    b.Navigation("Subject");
+
+                    b.Navigation("Teacher");
                 });
 
             modelBuilder.Entity("Soovioo.Api.Events.Event", b =>
@@ -4536,15 +4559,6 @@ namespace Soovioo.Api.Migrations
                     b.Navigation("School");
                 });
 
-            modelBuilder.Entity("Soovioo.Api.ProductFeedback.FeedbackReply", b =>
-                {
-                    b.HasOne("Soovioo.Api.ProductFeedback.Feedback", null)
-                        .WithMany("Replies")
-                        .HasForeignKey("FeedbackId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
             modelBuilder.Entity("Soovioo.Api.Reference.Municipality", b =>
                 {
                     b.HasOne("Soovioo.Api.Reference.District", "District")
@@ -4611,60 +4625,51 @@ namespace Soovioo.Api.Migrations
                     b.Navigation("School");
                 });
 
+            modelBuilder.Entity("Soovioo.Api.Support.SupportAccessKey", b =>
+                {
+                    b.HasOne("Soovioo.Api.Evidence.School", null)
+                        .WithMany()
+                        .HasForeignKey("SchoolId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Soovioo.Api.Support.SupportChange", b =>
+                {
+                    b.HasOne("Soovioo.Api.Support.SupportSession", null)
+                        .WithMany()
+                        .HasForeignKey("SessionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Soovioo.Api.Support.SupportEntryChallenge", b =>
+                {
+                    b.HasOne("Soovioo.Api.Support.SupportAccessKey", "Key")
+                        .WithMany()
+                        .HasForeignKey("KeyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Key");
+                });
+
             modelBuilder.Entity("Soovioo.Api.Support.SupportSession", b =>
                 {
+                    b.HasOne("Soovioo.Api.Auth.User", "CarrierUser")
+                        .WithMany()
+                        .HasForeignKey("CarrierUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Soovioo.Api.Evidence.School", "School")
                         .WithMany()
                         .HasForeignKey("SchoolId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("Soovioo.Api.Auth.User", "SuperAdminUser")
-                        .WithMany()
-                        .HasForeignKey("SuperAdminUserId")
-                        .OnDelete(DeleteBehavior.SetNull);
-
-                    b.HasOne("Soovioo.Api.Support.SupportTicket", "Ticket")
-                        .WithMany()
-                        .HasForeignKey("TicketId")
-                        .OnDelete(DeleteBehavior.SetNull);
+                    b.Navigation("CarrierUser");
 
                     b.Navigation("School");
-
-                    b.Navigation("SuperAdminUser");
-
-                    b.Navigation("Ticket");
-                });
-
-            modelBuilder.Entity("Soovioo.Api.Support.SupportTicket", b =>
-                {
-                    b.HasOne("Soovioo.Api.Evidence.School", "School")
-                        .WithMany()
-                        .HasForeignKey("SchoolId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("School");
-                });
-
-            modelBuilder.Entity("Soovioo.Api.Support.SupportTicketEntry", b =>
-                {
-                    b.HasOne("Soovioo.Api.Support.SupportTicket", "Ticket")
-                        .WithMany()
-                        .HasForeignKey("TicketId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Ticket");
-                });
-
-            modelBuilder.Entity("Soovioo.Api.Support.SupportTicketEntryRevision", b =>
-                {
-                    b.HasOne("Soovioo.Api.Support.SupportTicketEntry", null)
-                        .WithMany("Revisions")
-                        .HasForeignKey("EntryId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
                 });
 
             modelBuilder.Entity("Soovioo.Api.Timetable.ClassCurriculumItem", b =>
@@ -5079,6 +5084,11 @@ namespace Soovioo.Api.Migrations
                     b.Navigation("Person");
                 });
 
+            modelBuilder.Entity("Soovioo.Api.ClassBook.LessonRecord", b =>
+                {
+                    b.Navigation("Attendance");
+                });
+
             modelBuilder.Entity("Soovioo.Api.Events.Event", b =>
                 {
                     b.Navigation("Parents");
@@ -5156,21 +5166,11 @@ namespace Soovioo.Api.Migrations
                     b.Navigation("Qualifications");
                 });
 
-            modelBuilder.Entity("Soovioo.Api.ProductFeedback.Feedback", b =>
-                {
-                    b.Navigation("Replies");
-                });
-
             modelBuilder.Entity("Soovioo.Api.SchoolYears.SchoolYear", b =>
                 {
                     b.Navigation("DaysOff");
 
                     b.Navigation("Periods");
-                });
-
-            modelBuilder.Entity("Soovioo.Api.Support.SupportTicketEntry", b =>
-                {
-                    b.Navigation("Revisions");
                 });
 
             modelBuilder.Entity("Soovioo.Api.Timetable.GroupDivision", b =>

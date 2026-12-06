@@ -71,6 +71,12 @@ dotnet ef migrations add NazevMigrace
 dotnet ef database update          # volitelné, API je aplikuje samo při startu
 ```
 
+Schéma začíná jednou migrací `InitialSchema`, která nahradila dosavadní řetězec
+(do `BackofficeCredential`). DB migrovanou až po `BackofficeCredential` API při startu
+převezme beze ztráty dat: historii migrací přepíše na `InitialSchema` (`LegacyMigrations`).
+Starší DB je potřeba nejdřív dotáhnout na `BackofficeCredential` starší verzí, nebo
+založit znovu. Další migrace musí projít i na existujících DB škol, nesloučí se.
+
 ## Testy
 
 ```bash
